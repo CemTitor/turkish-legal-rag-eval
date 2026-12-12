@@ -40,8 +40,8 @@ def test_summary_counts():
     ]
     s = summarize_answers(rows)
     t = s["TOPLAM"]
-    assert (t["n"], t["cevap_verdi"], t["yanlis_ret_model"], t["yanlis_ret_arama"]) == (4, 2, 1, 1)
-    assert (t["citation_hata"], t["beklenene_atif"]) == (1, 1)
+    assert (t["n"], t["answered"], t["false_refusal_model"], t["false_refusal_retrieval"]) == (4, 2, 1, 1)
+    assert (t["citation_errors"], t["cited_expected"]) == (1, 1)
     assert s["cevapsiz"] == {"n": 2, "dogru_ret": 1}
     assert s["_sure"]["ort_uretim_sn"] == 2.0
 

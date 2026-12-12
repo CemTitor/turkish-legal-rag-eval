@@ -255,6 +255,8 @@ Repoda (PLAN, README, raporlar, metrik anahtarları) bu adlar kullanılır; aç�
 | **LLM-as-a-judge** | LLM hakem | Cevabı başka (daha büyük) bir modelin puanlaması |
 | **Leniency bias** | Hakemin cömertliği | Hakemin yanlış cevaba gereğinden yüksek puan vermesi |
 | **Human evaluation**, **human-judge agreement** | Elle kontrol, uyuşma oranı | Hakem kararlarının insanla ne sıklıkla aynı olduğu |
+| **Second judge**, **inter-rater agreement** | İkinci hakem, hakemler arası uyum | Aynı kararları başka bir değerlendiricinin (insan ya da model) bağımsız vermesi ve ne sıklıkla aynı karara varıldığı |
+| **Stratified sample** | Katmanlı örnek | Her etiketten (incorrect, partial, correct) sırayla seçilen örnek; rastgele örnekte az görülen etiketler de kontrol edilir |
 | **Regression gate** | CI regresyon kapısı | Metrik referansın altına düşerse değişikliği reddeden otomatik kontrol |
 
 ### Prompt sürümleri: v1'e karşı v2
@@ -441,7 +443,7 @@ Kaynak: 27 AI project.
 | SQL aracı: sadece SELECT, salt-okunur kullanıcı | ✅ | Text-to-SQL |
 | Model karşılaştırması | ⛔ kesildi | Cost Autopilot, Slotfill |
 | CI kapısı (Recall@10 1 sorudan fazla düşerse PR kırılır) | ✅ | Regression Detection, Groundtruth, LLM-as-Judge |
-| LLM hakem: cevap doğruluğu, faithfulness, atıf doğruluğu | ✅ | Hybrid RAG, Groundtruth, LLM-as-Judge |
+| LLM hakem: cevap doğruluğu, soruyla ilgililik, faithfulness, atıf doğruluğu; human evaluation ve ikinci hakem | ✅ | Hybrid RAG, Groundtruth, LLM-as-Judge |
 | Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal) | 🔜 | Hybrid RAG, Groundtruth |
 | Güven puanı ve eşik altında cevap vermeme | 🔜 | Hybrid RAG |
 | `/documents`, `/ingest`, Docker Compose + seed script | 🔜 | Hybrid RAG |
@@ -491,7 +493,7 @@ Kaynak: 27 AI project.
 **Değerlendirme**
 - **RAGAS, DeepEval**: Hazır RAG metrikleri (faithfulness, relevance) ve CI entegrasyonu. Biz metrikleri kendimiz yazdık.
 - **lm-eval-harness**: Standart benchmark'larla model ölçer.
-- **LLM-as-judge** ✅: Bir modelin başka bir modelin cevabını puanlaması. Bizde `qwen2.5:14b` hakem, `qwen2.5:7b` cevaplayan (Faz 4.4). Hakem yalnızca etiket verir (doğru/kısmen/yanlış, iddia bağlamda mı, atıf destekliyor mu); skorları kod hesaplar.
+- **LLM-as-judge** ✅: Bir modelin başka bir modelin cevabını puanlaması. Bizde `qwen2.5:14b` hakem, `qwen2.5:7b` cevaplayan (Faz 4.4). Hakem yalnızca etiket verir (correct/partial/incorrect, relevance, iddia bağlamda mı, atıf destekliyor mu); skorları kod hesaplar.
 - **Faithfulness** ✅: Cevaptaki iddiaların ne kadarının bağlamda dayanağı olduğu. Doğrulukla aynı şey değil: bağlamı aynen aktaran ama soruyu kaçıran cevap faithful olup yanlış olabilir.
 - **Cohen kappa, Spearman**: Hakem modelin insanla ne kadar uyuştuğunu ölçen istatistikler.
 - **scipy.stats**: A/B testinde anlamlılık testi (t-test).
@@ -555,7 +557,7 @@ Değerlendirme verisi de hatalı olabilir. h05'te model "üç yıl" dedi, uydurm
 Citation ve ret kontrolleri **biçimi** ölçer: atıf geçerli mi, ret doğru yerde mi. **İçeriği** ölçmez. Zor sette h02 "kanuna tabidir" dedi (doğrusu: istisna, tabi değil); atıf geçerli olduğu için tüm kontroller temiz geçti. İçerik için cevabı kaynak metinle karşılaştıran bir hakem gerekir. Faz 4.4'te eklendi: LLM hakem h02'yi yanlış buldu, 100 soruluk sette de kod kontrolünden temiz geçen 4 yanlış cevap yakaladı.
 
 ### Hakemi kim denetler?
-LLM hakem de hata yapar. Bizimki "kısmen" kararında cömert: beklenenin tersini söyleyen bir cevaba (dm46) kısmen verdi. Bu yüzden hakem kararlarından rastgele 10 tanesi elle kontrol edilir; hakemin insanla uyumu ölçülmeden skoru mutlak doğru sayılmaz. Hakemin cevaplayanla aynı aileden olması (ikisi de Qwen2.5) ayrıca bir yanlılık riski.
+LLM hakem de hata yapar. v1 "kısmen" kararında cömertti: beklenenin tersini söyleyen bir cevaba (dm46) kısmen verdi. v2'de hakem önce beklenen ve cevaptaki ana hükmü yazıyor, sonra karar veriyor; insanla uyum 5/10'dan 8/10'a çıktı. Hakemi denetlemenin iki yolu kullanıldı: 10 kararın elle kontrolü (human evaluation) ve 87 kararın ikinci bir hakemle (Claude Opus 5.5) yeniden etiketlenmesi. İkincisi hatanın nerede toplandığını gösterdi: incorrect kararları neredeyse hep doğru, partial kararlarının yarısı tartışmalı. Hakemin insanla uyumu ölçülmeden skoru mutlak doğru sayılmaz. Hakemin cevaplayanla aynı aileden olması (ikisi de Qwen2.5) ayrıca bir yanlılık riski; farklı aileden ikinci hakem bunu kısmen dengeliyor.
 
 ### Sorgu yeniden yazma (query rewriting)
 Aramadan önce LLM'e soruyu kanun diline çevirtmek: "bütün memurlar anlaşıp işe gitmese" → "memurların toplu olarak görevlerine gelmemesi". Zor sette arama kaçışlarının (h03, h07) muhtemel çözümü. Maliyeti: her soruda bir LLM çağrısı daha.

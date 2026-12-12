@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     llm_model: str = "qwen2.5:7b-instruct"
     prompt_version: str = "v2"
     judge_model: str = "qwen2.5:14b-instruct"   # LLM hakem (Faz 4.4): cevap modelinden farklı ve büyük
-    judge_prompt: str = "v1"
+    judge_prompt: str = "v2"
     chunks_path: str = "data/chunks.jsonl"
 
 

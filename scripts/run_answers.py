@@ -93,13 +93,13 @@ def summarize_answers(rows: list[dict]) -> dict:
         answered = [r for r in rs if not r["refused"]]
         out[cat] = {
             "n": len(rs),
-            "cevap_verdi": len(answered),
-            "yanlis_ret_model": sum(r.get("false_refusal") == "model kaçırdı" for r in rs),
-            "yanlis_ret_arama": sum(r.get("false_refusal") == "arama kaçırdı" for r in rs),
-            "celiskili": sum(r.get("contradictory", False) for r in answered),
-            "citation_hata": sum(r["citation_error"] for r in answered),
-            "citation_uyari": sum(r["citation_warning"] for r in answered),
-            "beklenene_atif": sum(bool(r["cites_expected"]) for r in answered),
+            "answered": len(answered),
+            "false_refusal_model": sum(r.get("false_refusal") == "model kaçırdı" for r in rs),
+            "false_refusal_retrieval": sum(r.get("false_refusal") == "arama kaçırdı" for r in rs),
+            "contradictory": sum(r.get("contradictory", False) for r in answered),
+            "citation_errors": sum(r["citation_error"] for r in answered),
+            "citation_warnings": sum(r["citation_warning"] for r in answered),
+            "cited_expected": sum(bool(r["cites_expected"]) for r in answered),
         }
     secs = [r["seconds"]["generate"] for r in rows]
     out["_sure"] = {"ort_uretim_sn": round(sum(secs) / len(secs), 1) if secs else 0.0,
@@ -126,9 +126,9 @@ def render(meta: dict, s: dict, rows: list[dict]) -> str:
     for c in [c for c in CATS if c in s] + (["TOPLAM"] if "TOPLAM" in s else []):
         x = s[c]
         name = f"**{c}**" if c == "TOPLAM" else c
-        L.append(f"| {name} | {x['n']} | {x['cevap_verdi']} | {x['yanlis_ret_model']} | {x['yanlis_ret_arama']} | "
-                 f"{x['celiskili']} | {x['citation_hata']} / {x['cevap_verdi']} | {x['citation_uyari']} / {x['cevap_verdi']} | "
-                 f"{x['beklenene_atif']} / {x['cevap_verdi']} |")
+        L.append(f"| {name} | {x['n']} | {x['answered']} | {x['false_refusal_model']} | {x['false_refusal_retrieval']} | "
+                 f"{x['contradictory']} | {x['citation_errors']} / {x['answered']} | {x['citation_warnings']} / {x['answered']} | "
+                 f"{x['cited_expected']} / {x['answered']} |")
     if "cevapsiz" in s:
         L += ["", "## Cevapsız sorular", "", f"Doğru ret: **{s['cevapsiz']['dogru_ret']} / {s['cevapsiz']['n']}**"]
     if "tuzak" in s:
@@ -184,9 +184,9 @@ def write(out: Path, meta: dict, rows: list[dict]) -> dict:
               f"uydurma şüphesi {x['uydurma_suphesi']} -> {out}/")
         if not t:
             return summary
-    print(f"{meta['name']}: cevap {t.get('cevap_verdi')}/{t.get('n')} (çelişkili {t.get('celiskili')}), "
-          f"yanlış ret model {t.get('yanlis_ret_model')} arama {t.get('yanlis_ret_arama')}, "
-          f"citation hata {t.get('citation_hata')}, doğru ret {summary.get('cevapsiz', {}).get('dogru_ret')}/"
+    print(f"{meta['name']}: cevap {t.get('answered')}/{t.get('n')} (çelişkili {t.get('contradictory')}), "
+          f"yanlış ret model {t.get('false_refusal_model')} arama {t.get('false_refusal_retrieval')}, "
+          f"citation hata {t.get('citation_errors')}, doğru ret {summary.get('cevapsiz', {}).get('dogru_ret')}/"
           f"{summary.get('cevapsiz', {}).get('n')} -> {out}/")
     return summary
 

@@ -103,17 +103,17 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 | Cevap, prompt v2 (dense) | 100 sorudan 87 cevap; yanlış ret 9 (model) + 4 (arama), citation hatası 7 |
 | Parçalama karşılaştırması (4.6, retrieval) | Dense R@5: sabit boyut 0.955, anlamsal 0.940, madde 0.925. Sabitin farkı, bir parçanın birden çok maddeyi kapsamasından geliyor (ilk 5 sırada 7.4 madde); eski 40 soruda ve zor sette madde önde. Madde varsayılan kalıyor; cevap tarafı hakem v2'den sonra |
 | CI regression gate (4.7) | Her PR'da korpus sıfırdan indekslenip 100 soru koşuluyor; Recall@10 referanstan (0.965) 1 sorudan fazla düşerse PR kırmızı. Kasten kötü değişiklik (parçayı 200 karakterde kesmek) yakalandı: 0.965 → 0.825 ([demo PR](https://github.com/CemTitor/turkish-legal-rag-eval/pull/1)) |
-| LLM-as-a-judge (`qwen2.5:14b`, hakem prompt v1) | Answer correctness 0.68 (cevaplananda 0.79), faithfulness 0.92, citation precision 0.87; 4 yanlış cevap, hepsi kod kontrolünden temiz geçmişti. **0.68 bir üst sınır:** hakem v1'de leniency bias var, ana hükmü ters cevaplar da "kısmen" (0.5) sayılıyor; v2 ve human evaluation 4.9'dan önce |
+| LLM-as-a-judge (`qwen2.5:14b`, hakem prompt v2) | Answer correctness 0.55 (cevaplananda 0.63), answer relevance 0.97, faithfulness 0.91, citation precision 0.86; 16 yanlış cevap (v1'de 4: v1'in leniency bias'ı ana hükmü ters cevapları "kısmen" sayıyordu). Hakem insanla 10 kararda 8/10 uyumlu (v1 5/10); ikinci hakem (Claude Opus 5.5) 87 cevapta 69/87 uyumlu, ayrılıklar "partial" kararlarında |
 
 - Yöntemlerin sırası eski setle aynı; hibrit yine dense'i geçmedi.
 - Dış kaynaklı sorular cevap tarafındaki zayıflığı gösterdi: model, doğru madde bağlamdayken 9 soruda "bulunamadı" dedi (eski sette 2).
-- Hakem, Faz 2'de kod kontrollerinden temiz geçen yanlış cevabı (h02) yakaladı. Hakem "kısmen" kararında cömert (leniency bias); ayrıntı ve sınırlar `results/README.md`'de.
+- Hakem, Faz 2'de kod kontrollerinden temiz geçen yanlış cevabı (h02) yakaladı. v1 "kısmen" kararında cömertti (leniency bias); v2 bunu düzeltti, ama 14B hakemin "partial" kararları hâlâ gürültülü. Ayrıntı ve sınırlar `results/README.md`'de.
 
 ### Sonraki ölçümler 🔄
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Faz 4 | Parçalama stratejisi karşılaştırması, hakem v2 + human evaluation, güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
+| Faz 4 | Parçalama stratejisi karşılaştırması (cevap tarafı), güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
 
 ## Mimari
 
@@ -136,7 +136,7 @@ Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker Compo
 | Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) | Model karşılaştırması kesildi (PLAN, Kesilenler) |
 | Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | |
 | Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | Sabit boyutlu ve anlamsal parçalama, karşılaştırma (4.6) |
-| Eval | Kendi runner'ları: arama (Recall@k, MRR), cevap (ret, citation, uydurma) ve LLM hakem (doğruluk, faithfulness, atıf doğruluğu); `pyyaml`, `pydantic-settings` | Güven puanı; CI kapısı (GitHub Actions) |
+| Eval | Kendi runner'ları: arama (Recall@k, MRR), cevap (ret, citation, uydurma) ve LLM hakem (doğruluk, soruyla ilgililik, faithfulness, atıf doğruluğu); `pyyaml`, `pydantic-settings` | Güven puanı; CI kapısı (GitHub Actions) |
 | Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Compose: API + Qdrant + arayüz, `/documents`, `/ingest` |
 | MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | |
 | SQL | SQLite (salt-okunur, yetkilendiricili) | |

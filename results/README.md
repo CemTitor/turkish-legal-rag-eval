@@ -39,11 +39,13 @@ uv run python -m scripts.run_answers --name phase2_hard_answers_dense_v2 --quest
 ### LLM hakem (Faz 4.4)
 
 ```bash
-uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2          # 100 soru, ~78 dk
-uv run python -m scripts.run_judge --answers phase2_hard_answers_dense_v2 --only h02 # deneme, dosya yazmaz
+uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2               # 100 soru, prompt v2 (varsayılan), ~80-130 dk
+uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2 --prompt v1   # eski hakem
+uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2 --report-only # hakemi koşmadan raporu yeniden yaz
+uv run python -m scripts.run_judge --answers phase2_hard_answers_dense_v2 --only h02      # deneme, dosya yazmaz
 ```
 
-Bir cevap çalıştırmasının (`answers.jsonl`) üstüne koşar; bağlamı aynı arama ayarlarıyla yeniden kurar ve farklıysa `context_mismatch` olarak işaretler. Aynı klasöre `judge.jsonl` (soru başına karar ve iddialar), `judge_metrics.json` ve `judge_rapor.md` (kategori/köken tabloları, yanlış ve kısmi cevaplar, desteklenmeyen atıflar, 10 kararlık elle kontrol listesi) yazar.
+Bir cevap çalıştırmasının (`answers.jsonl`) üstüne koşar; bağlamı aynı arama ayarlarıyla yeniden kurar ve farklıysa `context_mismatch` olarak işaretler. Aynı klasöre `judge{_vN}.jsonl` (soru başına karar, ana hükümler ve iddialar), `judge_metrics{_vN}.json` ve `judge_rapor{_vN}.md` yazar (v1 eki yok). Rapor: kategori/köken tabloları, önceki hakem sürümüyle karar matrisi, yanlış ve kısmi cevaplar, desteklenmeyen atıflar, 10 kararlık elle kontrol listesi. Klasörde `human_labels.jsonl` (insan etiketleri) veya `claude_labels.jsonl` (ikinci hakem) varsa uyum bölümleri de eklenir. Eski Türkçe anahtarlar (`dogru`, `dogruluk` vb.) `app/metric_keys.py` ile okunur.
 
 ### Parçalama karşılaştırması (Faz 4.6, retrieval)
 
@@ -270,6 +272,30 @@ Köken bazlı (golden):
 - **Faithfulness yüksek, doğruluk daha düşük:** model çoğunlukla bağlamdaki cümleleri aktarıyor (0.92) ama soruyu kaçırabiliyor. Bağlama sadık olmak doğru cevap demek değil.
 - **Çok maddeli sorular en zayıf:** atıf doğruluğu 0.55; model birden çok maddeyi birleştirirken etiketleri karıştırıyor.
 - **Sınırlar:** hakem cevaplayan modelden büyük ama **aynı aileden** (Qwen2.5); aile içi yanlılık dışlanmadı, önlem olarak 10 karar elle kontrol ediliyor. Hakemin iddia ayırması da modele bağlı (en çok 8 iddia).
+
+### Hakem v2 + human evaluation (Faz 4.4)
+
+Prompt `prompts/judge/v2.yaml`, hakem aynı (`qwen2.5:14b-instruct`), cevaplar aynı (`phase4_g100_answers_dense_v2`). v1'den farkları:
+
+- Hakem karar vermeden önce **beklenen ana hükmü** (yalnızca sorunun sorduğu kısım) ve **cevaptaki ana hükmü** yazıyor (`expected_ruling`, `answer_ruling`); karar ikisinin karşılaştırmasına dayanıyor.
+- **incorrect** = ana hüküm yanlış ya da cevap konu dışı; **partial** = ana hüküm doğru, yalnızca ikincil kısım eksik/yanlış. v1'in "önemli bir parça eksik" tanımı ters cevapları da kısmen sayıyordu.
+- Sorulmayan ayrıntının eksikliği ve atıf biçimi doğruluğu etkilemiyor (atıf, citation precision'ın konusu).
+- Yeni boyut **answer relevance** (relevant 1, partial 0.5, off_topic 0). Alan adları İngilizce.
+
+İlk v2 koşusunda dört kusur çıktı ve prompt'ta düzeltildi: gerekçede şablon metnin kopyalanması (20 cevap), atıf biçimi için incorrect (kv11), sorulmayan ayrıntı için partial (dm34), başka kanundan cevabın konu dışı sayılmaması (kv30). Ayrıntı `v2.yaml`'daki `change_note`'ta.
+
+| Hakem | Correct / partial / incorrect / ret | Answer correctness | Cevaplananda | Answer relevance | Faithfulness | Citation precision | İnsanla uyum (correctness) |
+|---|---|---|---|---|---|---|---|
+| v1 | 53 / 29 / 4 / 13 (+1 bilinmiyor) | 0.68 | 0.79 | – | 0.92 | 0.87 | 5/10 |
+| v2 ilk taslak | 35 / 34 / 18 / 13 | 0.52 | 0.60 | 0.94 | 0.91 | 0.85 | 6/10 |
+| **v2** | **38 / 33 / 16 / 13** | **0.55** | **0.63** | **0.97** | **0.91** | **0.86** | **8/10** |
+
+Köken bazlı (v2): `web_kvkk_100_soru` 0.64, `web_akdeniz_657_test` 0.63, `web_memurlar_net_izinler` 0.50, çok maddeli 0.67 (cevaplananda doğruluk).
+
+- **Human evaluation:** v2 raporundaki katmanlı örnek (incorrect, partial ve correct kararlardan sırayla, seed 7; v1'in elle kontrol ettiği 10 soru hariç). Cem'in etiketleri `phase4_g100_answers_dense_v2/human_labels.jsonl`'de. Aynı etiketlerle üç hakem sürümü ölçüldü: v1 5/10, ilk v2 6/10, v2 8/10. Kalan ayrılıklar: dm33 (insan correct, hakem partial), kv44 (insan partial, hakem incorrect); relevance'ta kv30 (insan off_topic) ve kv42.
+- **İkinci hakem (Claude Opus 5.5):** reddedilmeyen 87 cevabın hepsi aynı tanımlarla tek tek etiketlendi (`claude_labels.jsonl`). Hakemle correctness'te 69/87 (0.79), relevance'ta 82/87 uyum; insan etiketleriyle 9/10 ve 10/10. Hakemin hiçbir correct kararına itiraz edilmedi; ayrılıkların 17'si partial kararlarında (12'si correct olmalı, 5'i incorrect), 1'i kv27 (incorrect → correct). İkinci hakemin etiketleriyle doğruluk 0.59 (cevaplananda 0.68).
+- **v2'nin kalan zayıflıkları:** (1) uzun cevapta var olan bilgiyi eksik sayıyor (kv27, kv35, dm16, dm32); (2) sorulmayan ayrıntıyı hâlâ arada bir istiyor (kv46, dm15, dm35, dm40); (3) aynı kelimeleri kullanan başka kanun cevabını yakalamıyor: kv48 KVKK Kurulu yerine Kamu İhale Kurulunun toplanma kuralını veriyor, hakem partial dedi. Hakem 100 cevapta hiç **off_topic** vermedi. Sonuç: **incorrect kararları güvenilir, partial kararları gürültülü**; doğruluk skoru ±0.05 civarında oynak okunmalı.
+- **v1 → v2 değişen 32 karar:** 17 correct → partial, 10 partial → incorrect, 3 partial → correct, 1 correct → incorrect, 1 bilinmiyor → incorrect (dm26 gizli ret). v1'in gözden kaçırdığı ters cevaplar (dm46, dm25, kv05) artık incorrect.
 
 ### Agent (Faz 3.5, `eval/agent.jsonl`, 8 çok adımlı soru)
 

@@ -1,9 +1,11 @@
-"""LLM hakem (Faz 4.4): cevap doğruluğu, faithfulness ve atıf doğruluğu.
+"""LLM hakem (Faz 4.4): answer correctness, faithfulness, citation precision ve (v2) answer relevance.
 
 Hakem tek çağrıda etiket verir (prompts/judge/vN.yaml), sayıları kod hesaplar:
-  - doğruluk  : dogru=1, kismen=0.5, yanlis=0 (beklenen cevap yoksa ölçülmez)
+  - answer correctness: correct=1, partial=0.5, incorrect=0 (beklenen cevap yoksa ölçülmez)
   - faithfulness: bağlamda karşılığı olan iddiaların oranı
-  - atıf doğruluğu: atıflı iddialardan kaynağı tarafından gerçekten desteklenenlerin oranı
+  - citation precision: atıflı iddialardan kaynağı tarafından gerçekten desteklenenlerin oranı
+  - answer relevance (v2): relevant=1, partial=0.5, off_topic=0; cevap doğru olmasa da soruya mı cevap veriyor
+v1 çıktısı Türkçe alan adları (dogruluk, iddialar, ...) kullanır; ikisi de okunur, etiketler İngilizceye çevrilir.
 Hakem modeli cevap modelinden farklı (settings.judge_model). Kod kontrolleri (app/citations.py)
 biçimi ölçer (etiket bağlamda mı); hakem içeriği ölçer (etiketin gösterdiği madde iddiayı söylüyor mu).
 """
@@ -22,8 +24,10 @@ import yaml
 from app.config import settings
 
 PROMPTS = Path("prompts/judge")
-CORRECTNESS = {"dogru": 1.0, "kismen": 0.5, "yanlis": 0.0}
-LABELS = set(CORRECTNESS) | {"bilinmiyor"}
+CORRECTNESS = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
+LABELS = set(CORRECTNESS) | {"unknown"}
+RELEVANCE = {"relevant": 1.0, "partial": 0.5, "off_topic": 0.0}
+_V1_LABELS = {"dogru": "correct", "kismen": "partial", "yanlis": "incorrect", "bilinmiyor": "unknown"}
 
 Chat = Callable[[list[dict], dict], str]
 
@@ -38,14 +42,20 @@ class Claim:
 
 @dataclass
 class Verdict:
-    correctness: str                # dogru / kismen / yanlis / bilinmiyor / hata
+    correctness: str                # correct / partial / incorrect / unknown / error
     reason: str
     claims: list[Claim] = field(default_factory=list)
     raw: str = ""
+    relevance: str | None = None    # v2: relevant / partial / off_topic (v1'de yok)
+    rulings: dict = field(default_factory=dict)  # v2: expected_ruling, answer_ruling
 
     @property
     def correctness_score(self) -> float | None:
         return CORRECTNESS.get(self.correctness)
+
+    @property
+    def relevance_score(self) -> float | None:
+        return RELEVANCE.get(self.relevance) if self.relevance else None
 
     @property
     def faithfulness(self) -> float | None:
@@ -56,7 +66,7 @@ class Verdict:
         return [c for c in self.claims if c.cites]
 
     @property
-    def citation_accuracy(self) -> float | None:
+    def citation_precision(self) -> float | None:
         cc = self.cited_claims
         return sum(bool(c.supported) for c in cc) / len(cc) if cc else None
 
@@ -75,29 +85,39 @@ def _as_bool(v) -> bool:
     return bool(v)
 
 
+def _label(v) -> str:
+    return str(v or "").strip().lower().replace("ğ", "g").replace("ş", "s").replace("ı", "i").replace("-", "_").replace(" ", "_")
+
+
 def parse_verdict(raw: str, n_sources: int) -> Verdict:
-    """Hakem çıktısını okur. Bozuk JSON 'hata' etiketiyle döner (sessizce puan uydurulmaz).
-    Bağlamda olmayan kaynak numarasına yapılan atıf desteklenmiyor sayılır."""
+    """Hakem çıktısını okur (v1 Türkçe ya da v2 İngilizce alan adları). Bozuk JSON 'error' etiketiyle döner
+    (sessizce puan uydurulmaz). Bağlamda olmayan kaynak numarasına yapılan atıf desteklenmiyor sayılır."""
     m = re.search(r"\{.*\}", raw, re.S)
     try:
         d = json.loads(m.group(0) if m else raw)
     except (json.JSONDecodeError, AttributeError):
-        return Verdict("hata", "hakem çıktısı JSON değil", raw=raw)
-    label = str(d.get("dogruluk", "")).strip().lower().replace("ğ", "g").replace("ş", "s").replace("ı", "i")
+        return Verdict("error", "hakem çıktısı JSON değil", raw=raw)
+    label = _label(d.get("correctness", d.get("dogruluk")))
+    label = _V1_LABELS.get(label, label)
+    rel = _label(d.get("relevance")) or None
     claims = []
-    for c in d.get("iddialar") or []:
+    for c in d.get("claims", d.get("iddialar")) or []:
         if not isinstance(c, dict):
             continue
         cites = []
-        for x in c.get("atif") or []:
+        for x in c.get("cites", c.get("atif")) or []:
             try:
                 cites.append(int(str(x).upper().lstrip("[K").rstrip("]")))
             except ValueError:
                 pass
         valid = bool(cites) and all(1 <= n <= n_sources for n in cites)
-        supported = None if not cites else (valid and _as_bool(c.get("atif_destekliyor")))
-        claims.append(Claim(str(c.get("iddia", "")), _as_bool(c.get("baglamda")), cites, supported))
-    return Verdict(label if label in LABELS else "hata", str(d.get("gerekce", "")), claims, raw)
+        sup = c.get("citation_supported", c.get("atif_destekliyor"))
+        supported = None if not cites else (valid and _as_bool(sup))
+        claims.append(Claim(str(c.get("claim", c.get("iddia", ""))), _as_bool(c.get("in_context", c.get("baglamda"))),
+                            cites, supported))
+    rulings = {k: str(d[k]) for k in ("expected_ruling", "answer_ruling") if d.get(k)}
+    return Verdict(label if label in LABELS else "error", str(d.get("reason", d.get("gerekce", ""))), claims, raw,
+                   rel if rel in RELEVANCE else None, rulings)
 
 
 def ollama_judge_chat(messages: list[dict], options: dict) -> str:
