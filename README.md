@@ -8,7 +8,7 @@
 
 Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, prompt sürümü, model değişikliği) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
 
-> **Durum:** 5 fazlı planın ilk 3 fazı bitti, sırada Faz 4 (cevap kalitesi ölçümü, parçalama karşılaştırması, CI kapısı). ✅ hazır, 🔄 planlı. Her faz sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
+> **Durum:** 5 fazlı planın ilk 4 fazı bitti, sırada Faz 5 (Docker Compose, belge yükleme). ✅ hazır, 🔄 planlı. Her faz sonunda bu tablo ve sonuçlar güncellenir. Ayrıntı: [PLAN.md](PLAN.md).
 
 | Özellik | Durum | Faz |
 |---|---|---|
@@ -21,7 +21,7 @@ Amaç sadece çalışan bir demo değil: her tekniğin (hibrit arama, reranker, 
 | Zor soru seti ve uydurma tuzakları (golden'dan ayrı) | ✅ | 2 |
 | REST API (`/ask`, `/search`, `/health`, `/metrics`) | ✅ | 2 |
 | MCP server (TypeScript), agent, salt-okunur SQL aracı | ✅ | 3 |
-| Cevap kalitesi ölçümü, parçalama karşılaştırması, CI kapısı, güven puanı | 🔄 | 4 |
+| Cevap kalitesi ölçümü (LLM hakem + human evaluation), parçalama karşılaştırması, CI kapısı | ✅ | 4 |
 | Docker Compose + seed script, `/documents` + `/ingest` | 🔄 | 5 |
 
 ## Kapsanan mevzuat
@@ -113,7 +113,7 @@ Ayrıntılar ve tüm tablolar: [results/README.md](results/README.md).
 
 | Çalıştırma | Ne eklenecek | Durum |
 |---|---|---|
-| Faz 4 | Parçalama stratejisi karşılaştırması (cevap tarafı), güven puanı (model karşılaştırması kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
+| Faz 5 | Docker Compose + seed script, `/documents` + `/ingest` (model karşılaştırması, güven puanı ve parçalamanın cevap tarafı kesildi, [PLAN](PLAN.md#kesilenler-)) | 🔄 |
 
 ## Mimari
 
@@ -135,8 +135,8 @@ Arama, cevap, MCP, agent ve SQL katmanı çalışıyor. Dağıtım (Docker Compo
 | Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` | |
 | Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (LLM), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) | Model karşılaştırması kesildi (PLAN, Kesilenler) |
 | Vektör DB / arama | Qdrant (`qdrant-client`) dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker | |
-| Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`) | Sabit boyutlu ve anlamsal parçalama, karşılaştırma (4.6) |
-| Eval | Kendi runner'ları: arama (Recall@k, MRR), cevap (ret, citation, uydurma) ve LLM hakem (doğruluk, soruyla ilgililik, faithfulness, atıf doğruluğu); `pyyaml`, `pydantic-settings` | Güven puanı; CI kapısı (GitHub Actions) |
+| Veri hazırlama | `pypdf`, madde bazlı chunker ve dipnot temizliği (`app/text.py`); sabit boyutlu ve anlamsal parçalama (`app/chunking.py`) | |
+| Eval | Kendi runner'ları: arama (Recall@k, MRR), cevap (ret, citation, uydurma) ve LLM hakem (doğruluk, soruyla ilgililik, faithfulness, atıf doğruluğu); CI kapısı (GitHub Actions); `pyyaml`, `pydantic-settings` | |
 | Servis | FastAPI (`/ask`, `/search`, `/madde`, `/sql`, `/health`, `/metrics`), Prometheus formatında metrikler, Docker Compose (Qdrant) | Compose: API + Qdrant + arayüz, `/documents`, `/ingest` |
 | MCP ve agent | `@modelcontextprotocol/sdk` (stdio), `zod` şemaları, Ollama tool calling, MCP Inspector | |
 | SQL | SQLite (salt-okunur, yetkilendiricili) | |

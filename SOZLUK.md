@@ -444,8 +444,8 @@ Kaynak: 27 AI project.
 | Model karşılaştırması | ⛔ kesildi | Cost Autopilot, Slotfill |
 | CI kapısı (Recall@10 1 sorudan fazla düşerse PR kırılır) | ✅ | Regression Detection, Groundtruth, LLM-as-Judge |
 | LLM hakem: cevap doğruluğu, soruyla ilgililik, faithfulness, atıf doğruluğu; human evaluation ve ikinci hakem | ✅ | Hybrid RAG, Groundtruth, LLM-as-Judge |
-| Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal) | 🔜 | Hybrid RAG, Groundtruth |
-| Güven puanı ve eşik altında cevap vermeme | 🔜 | Hybrid RAG |
+| Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal; retrieval) | ✅ | Hybrid RAG, Groundtruth |
+| Güven puanı ve eşik altında cevap vermeme | ⛔ kesildi | Hybrid RAG |
 | `/documents`, `/ingest`, Docker Compose + seed script | 🔜 | Hybrid RAG |
 
 ### Teknoloji sözlüğü
