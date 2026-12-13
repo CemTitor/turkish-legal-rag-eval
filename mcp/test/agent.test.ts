@@ -66,15 +66,15 @@ test("hata alınca model aynı aracı düzeltip tekrar çağırabiliyor; hata me
 });
 
 test("iç içe gönderilen argüman onarılıyor ve kayda geçiyor", async () => {
-  const chat = scripted([call("get_madde", { "kanun madde": { kanun: "4734", madde: "21" } }), { role: "assistant", content: "ok" }]);
+  const chat = scripted([call("get_madde", { "kanun madde": { kanun: "657", madde: "21" } }), { role: "assistant", content: "ok" }]);
   const r = await runAgent("21. madde?", await client(), chat);
-  assert.deepEqual(r.steps[0].args, { kanun: "4734", madde: "21" });
+  assert.deepEqual(r.steps[0].args, { kanun: "657", madde: "21" });
   assert.equal(r.steps[0].repaired, true);
   assert.equal(r.steps[0].isError, false);
 });
 
 test("adım sınırı sonsuz araç döngüsünü durduruyor", async () => {
-  const forever = (async () => call("get_madde", { kanun: "4734", madde: "21" })) as Chat;
+  const forever = (async () => call("get_madde", { kanun: "657", madde: "21" })) as Chat;
   const r = await runAgent("x", await client(), forever);
   assert.equal(r.stoppedBy, "max_steps");
   assert.equal(r.modelCalls, 6);
@@ -98,7 +98,7 @@ test("argumentHint beklenen düz biçimi ve bilinmeyen aracı söylüyor", () =>
 
 test("onStep her araç adımında çağrılıyor (arayüz canlı gösterim)", async () => {
   const seen: string[] = [];
-  const chat = scripted([call("get_madde", { kanun: "4734", madde: "21" }), { role: "assistant", content: "ok" }]);
+  const chat = scripted([call("get_madde", { kanun: "657", madde: "21" }), { role: "assistant", content: "ok" }]);
   await runAgent("21?", await client(), chat, () => {}, (s) => seen.push(s.tool));
   assert.deepEqual(seen, ["get_madde"]);
 });

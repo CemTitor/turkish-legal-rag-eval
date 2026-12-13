@@ -1,0 +1,13 @@
+.venv/
+**/__pycache__/
+.pytest_cache/
+.git/
+.env
+.claude/
+.agents/
+mcp/
+data/chunks*.jsonl
+data/mevzuat.db
+results/ci_*/
+*.md
+!results/**/*.md

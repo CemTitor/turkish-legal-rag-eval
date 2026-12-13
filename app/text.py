@@ -70,7 +70,7 @@ def strip_footnotes(text: str) -> tuple[str, int]:
 @dataclass
 class Chunk:
     id: str
-    source: str      # kaynak belge adı (ör. "4734_kamu_ihale_kanunu")
+    source: str      # kaynak belge adı (ör. "657_devlet_memurlari_kanunu")
     madde: str       # "MADDE 21" / "GİRİŞ"
     part: int        # uzun maddeler bölünürse parça no
     text: str
@@ -83,7 +83,7 @@ class Chunk:
 
 
 def embed_text(c: dict) -> str:
-    """Embedding'e ve BM25'e giren metin. Madde stratejisinde etiket öne eklenir ("4734 MADDE 21"
+    """Embedding'e ve BM25'e giren metin. Madde stratejisinde etiket öne eklenir ("657 MADDE 104"
     sorgusu doğru yeri bulsun); bu yapıyı bilmek o stratejinin parçası. Sabit ve anlamsal
     stratejiler madde sınırını bilmez: yalnızca kaynak adı eklenir (madde başlığı metnin içindeyse
     zaten aranabilir)."""

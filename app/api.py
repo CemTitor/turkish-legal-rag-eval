@@ -119,7 +119,7 @@ class AskResponse(BaseModel):
 # ---------- uygulama ----------
 
 app = FastAPI(title="Mevzuat Asistanı", version="0.2",
-              description="4734, 657, 4982 ve 6698 sayılı kanunlar üzerinde kaynak gösteren soru-cevap.")
+              description="657 ve 6698 sayılı kanunlar üzerinde kaynak gösteren soru-cevap.")
 
 
 @app.middleware("http")
@@ -199,7 +199,7 @@ class Article(BaseModel):
 
 
 @app.get("/madde", response_model=list[Article])
-def madde(kanun: str = Query(pattern=r"^\d{3,4}$", description="Kanun numarası, ör. 4734"),
+def madde(kanun: str = Query(pattern=r"^\d{3,4}$", description="Kanun numarası, ör. 657"),
           madde: str = Query(min_length=1, max_length=30, description="ör. 21, 'geçici 1', 'ek madde 9'"),
           collection: str | None = Query(None, pattern=COLLECTION_PATTERN)) -> list[Article]:
     """Bir maddenin tam metni (parçaları birleştirilmiş). Bulunamazsa 404."""

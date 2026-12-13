@@ -5,9 +5,7 @@ import { z } from "zod";
 import { ApiError, type Fetch, getArticle, search, sql, type SqlResult } from "./api.ts";
 
 export const KANUNLAR = {
-  "4734": "Kamu İhale Kanunu",
   "657": "Devlet Memurları Kanunu",
-  "4982": "Bilgi Edinme Hakkı Kanunu",
   "6698": "Kişisel Verilerin Korunması Kanunu",
 } as const;
 
@@ -91,9 +89,9 @@ export function registerTools(server: McpServer, f: Fetch = fetch): void {
       title: "Madde metnini getir",
       description:
         `Belirli bir kanun maddesinin tam metnini getirir. Kanunlar: ${KANUN_LISTESI}. ` +
-        "Madde numarası biliniyorsa (ör. '4734 sayılı kanunun 21. maddesi') bunu kullan. " + DATA_NOTE,
+        "Madde numarası biliniyorsa (ör. '657 sayılı kanunun 104. maddesi') bunu kullan. " + DATA_NOTE,
       inputSchema: {
-        // Sayı da kabul edilir (4734, 21): LLM'ler ve Inspector CLI numarayı çoğu zaman sayı olarak gönderiyor.
+        // Sayı da kabul edilir (657, 104): LLM'ler ve Inspector CLI numarayı çoğu zaman sayı olarak gönderiyor.
         kanun: z.preprocess(asString, z.enum(Object.keys(KANUNLAR) as [string, ...string[]])).describe("Kanun numarası"),
         madde: z.preprocess(asString, z.string().min(1).max(30)).describe("Madde: '21', 'geçici 1', 'ek madde 9'"),
       },
@@ -119,7 +117,7 @@ export function registerTools(server: McpServer, f: Fetch = fetch): void {
         "Kanun ve madde istatistikleri için salt-okunur SQLite sorgusu. Sayma, gruplama, sıralama gereken sorularda kullan " +
         "(ör. 'kaç madde var', 'kaç madde mülga', 'en uzun madde'). Madde içeriği için search_mevzuat / get_madde kullan.\n" +
         `Tablolar:\n${DB_SCHEMA}\n` +
-        "Notlar: kanun_no metindir ('4734'). Asıl madde sayısı için tur = 'asil' AND gecis = 0 " +
+        "Notlar: kanun_no metindir ('657'). Asıl madde sayısı için tur = 'asil' AND gecis = 0 " +
         "(gecis > 0: kanun metnine eklenmiş değiştirici kanunların aynı numaralı maddeleri). " +
         "Yalnızca tek bir SELECT (veya WITH ... SELECT); yorum, ';' zinciri, yazma reddedilir. En çok 200 satır.",
       inputSchema: {

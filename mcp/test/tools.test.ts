@@ -39,33 +39,33 @@ test("search_mevzuat API'ye soruyu gönderiyor ve numaralı liste dönüyor", as
   const c = await connect((url, init) => {
     assert.equal(url.pathname, "/search");
     sent = JSON.parse(String(init?.body));
-    return json({ hits: [{ source: "4734_kamu_ihale_kanunu", madde: "MADDE 21", text: "pazarlık usulü" }] });
+    return json({ hits: [{ source: "657_devlet_memurlari_kanunu", madde: "MADDE 21", text: "pazarlık usulü" }] });
   });
   const r = await c.callTool({ name: "search_mevzuat", arguments: { question: "pazarlık?" } });
   assert.deepEqual(sent, { question: "pazarlık?", n: 5, retriever: "dense" });
-  assert.equal(text(r), "[1] 4734 MADDE 21\npazarlık usulü");
-  assert.deepEqual(r.structuredContent, { hits: [{ kanun: "4734", madde: "MADDE 21" }] });
+  assert.equal(text(r), "[1] 657 MADDE 21\npazarlık usulü");
+  assert.deepEqual(r.structuredContent, { hits: [{ kanun: "657", madde: "MADDE 21" }] });
 });
 
 test("get_madde tam metni getiriyor; bulunamazsa isError", async () => {
   const c = await connect((url) =>
     url.searchParams.get("madde") === "21"
-      ? json([{ source: "4734_k", madde: "MADDE 21", occurrence: 0, text: "Madde 21- ..." }])
-      : json({ detail: "4734 sayılı kanunda '999' bulunamadı" }, 404),
+      ? json([{ source: "657_k", madde: "MADDE 21", occurrence: 0, text: "Madde 21- ..." }])
+      : json({ detail: "657 sayılı kanunda '999' bulunamadı" }, 404),
   );
-  assert.equal(text(await c.callTool({ name: "get_madde", arguments: { kanun: "4734", madde: "21" } })),
-    "4734 MADDE 21\nMadde 21- ...");
-  const miss = await c.callTool({ name: "get_madde", arguments: { kanun: "4734", madde: "999" } });
+  assert.equal(text(await c.callTool({ name: "get_madde", arguments: { kanun: "657", madde: "21" } })),
+    "657 MADDE 21\nMadde 21- ...");
+  const miss = await c.callTool({ name: "get_madde", arguments: { kanun: "657", madde: "999" } });
   assert.equal(miss.isError, true);
   assert.match(text(miss), /bulunamadı/);
 });
 
 test("kanun ve madde sayı olarak gelse de çalışıyor (LLM'ler böyle gönderebilir)", async () => {
   const c = await connect((url) => {
-    assert.equal(url.searchParams.get("kanun"), "4982");
-    return json([{ source: "4982_b", madde: "MADDE 11", occurrence: 0, text: "onbeş iş günü" }]);
+    assert.equal(url.searchParams.get("kanun"), "6698");
+    return json([{ source: "6698_b", madde: "MADDE 11", occurrence: 0, text: "onbeş iş günü" }]);
   });
-  const r = await c.callTool({ name: "get_madde", arguments: { kanun: 4982, madde: 11 } });
+  const r = await c.callTool({ name: "get_madde", arguments: { kanun: 6698, madde: 11 } });
   assert.equal(r.isError, undefined);
 });
 

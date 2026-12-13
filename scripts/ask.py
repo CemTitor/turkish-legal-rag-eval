@@ -1,6 +1,6 @@
 """Soru sor, kaynaklı cevap al:
 
-  uv run python -m scripts.ask "Bilgi edinme başvurusu kaç günde cevaplanır?"
+  uv run python -m scripts.ask "Memurun yıllık izni kaç gündür?"
   uv run python -m scripts.ask "..." --retriever dense_rerank --prompt v1 --show-context
 """
 import argparse

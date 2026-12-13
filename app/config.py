@@ -6,11 +6,11 @@ class Settings(BaseSettings):
 
     ollama_url: str = "http://localhost:11434"
     qdrant_url: str = "http://localhost:6333"
-    collection: str = "mevzuat"
+    collection: str = "mevzuat_clean"   # madde parçalama, dipnotsuz
     embed_model: str = "bge-m3"          # çok dilli, 1024 boyut, Türkçe'de iyi
     embed_dim: int = 1024
     llm_model: str = "qwen2.5:7b-instruct"
-    prompt_version: str = "v2"
+    prompt_version: str = "v1"
     judge_model: str = "qwen2.5:14b-instruct"   # LLM hakem (Faz 4.4): cevap modelinden farklı ve büyük
     judge_prompt: str = "v2"
     chunks_path: str = "data/chunks.jsonl"

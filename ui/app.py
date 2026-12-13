@@ -25,7 +25,6 @@ sys.path.insert(0, str(ROOT))  # Streamlit sadece ui/ klasörünü yola ekler; s
 os.chdir(ROOT)                 # .env ve data/ yolları göreli, nereden başlatılırsa başlatılsın çalışsın
 RESULTS = ROOT / "results"
 GOLDEN = ROOT / "eval" / "golden.jsonl"
-CHUNKS = ROOT / "data" / "chunks.jsonl"
 
 st.set_page_config(page_title="Mevzuat Asistanı", page_icon="⚖️", layout="wide")
 
@@ -59,7 +58,8 @@ def run_mtime(name: str) -> float:
 def load_chunk_texts() -> dict[tuple[str, str], str]:
     """(kaynak, madde) -> madde metni. Parçalar birleştirilir."""
     out: dict[tuple[str, str], list[tuple[int, str]]] = {}
-    for c in read_jsonl(CHUNKS):
+    from app.config import chunks_path_for, settings
+    for c in read_jsonl(ROOT / chunks_path_for(settings.collection)):
         out.setdefault((c["source"], c["madde"]), []).append((c.get("part", 0), c["text"]))
     return {k: "\n".join(t for _, t in sorted(v)) for k, v in out.items()}
 
@@ -96,12 +96,9 @@ def _uses(tab: str, note: str = "") -> None:
 
 # ---------- soru seti yardımcıları (Soru sor + Arama) ----------
 
-HARD = ROOT / "eval" / "hard.jsonl"
-
-
 def _eval_questions() -> list[dict]:
-    """Golden + zor set: hazır senaryo listesi ve beklenen madde bilgisi için."""
-    return read_jsonl(GOLDEN) + read_jsonl(HARD)
+    """Golden set: hazır senaryo listesi ve beklenen madde bilgisi için."""
+    return read_jsonl(GOLDEN)
 
 
 def _pick_question(key: str) -> str:
@@ -155,7 +152,7 @@ def tab_ask() -> None:
                         help="Aynı soru iki arama yöntemiyle cevaplanır; süre iki katına çıkar.")
     with st.form("ask"):
         q = st.text_area("Soru", value=default, height=80,
-                         placeholder="Bilgi edinme başvurusu kaç iş günü içinde cevaplanır?")
+                         placeholder="Memurun yıllık izni kaç gündür?")
         c1, c2 = st.columns(2)
         method = c1.selectbox("Arama yöntemi", _retrievers(), disabled=compare,
                               help="Karşılaştırma açıkken: " + " ve ".join(COMPARE))
@@ -229,7 +226,7 @@ def tab_agent() -> None:
     default = "" if pick == options[0] else pick.split(" · ", 1)[1]
     with st.form("agent"):
         q = st.text_area("Soru", value=default, height=80,
-                         placeholder="4734 sayılı kanunda kaç madde var ve 21. madde ne diyor?")
+                         placeholder="657 sayılı kanunda kaç madde var ve 104. madde ne diyor?")
         go = st.form_submit_button("Çalıştır", type="primary")
 
     if go and q.strip():
@@ -505,13 +502,6 @@ def _star_best(best: float):
 
 # ---------- sekme 4: soru seti ----------
 
-def _run_label(name: str) -> str:
-    """phase2_dense_rerank_clean -> dense_rerank (sütun başlığı kısa olsun)."""
-    for pre in ("phase1_", "phase2_", "phase3_", "phase4_", "phase5_"):
-        name = name.removeprefix(pre)
-    return name.removesuffix("_clean") + (" (dipnotlu)" if name == "dense" else "")
-
-
 def _fmt_ranks(ranks: list) -> str:
     return ", ".join("–" if x is None else str(x) for x in ranks)
 
@@ -541,7 +531,7 @@ def tab_golden() -> None:
             "Tablodaki yöntem sütunları beklenen maddenin sırasıdır (– = ilk 20'de yok, 1-5 yeşil).\n\n"
             "Terminalden: `uv run python -m scripts.difficulty`")
 
-    run_cols = {name: _run_label(name) for name in runs}
+    run_cols = {name: name for name in runs}
     df = pd.DataFrame([{
         "zorluk": f"{CLASSES[diff[r['id']]['class']][1]} {diff[r['id']]['class']}",
         "id": r["id"], "kategori": r["category"], "soru": r["question"],

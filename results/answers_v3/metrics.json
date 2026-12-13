@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "name": "answers_v3",
+    "date": "2026-12-13",
+    "retriever": "dense",
+    "collection": "mevzuat_clean",
+    "prompt": "v3",
+    "model": "qwen2.5:7b-instruct",
+    "questions": "eval/golden.jsonl",
+    "n_questions": 100,
+    "golden_hash": "7159cb6dd5",
+    "subset": null,
+    "seconds": 1937.6
+  },
+  "summary": {
+    "tek_madde": {
+      "n": 96,
+      "answered": 86,
+      "false_refusal_model": 7,
+      "false_refusal_retrieval": 3,
+      "contradictory": 6,
+      "citation_errors": 7,
+      "citation_warnings": 15,
+      "cited_expected": 67
+    },
+    "TOPLAM": {
+      "n": 100,
+      "answered": 90,
+      "false_refusal_model": 7,
+      "false_refusal_retrieval": 3,
+      "contradictory": 7,
+      "citation_errors": 7,
+      "citation_warnings": 16,
+      "cited_expected": 71
+    },
+    "cok_madde": {
+      "n": 4,
+      "answered": 4,
+      "false_refusal_model": 0,
+      "false_refusal_retrieval": 0,
+      "contradictory": 1,
+      "citation_errors": 0,
+      "citation_warnings": 1,
+      "cited_expected": 4
+    },
+    "_sure": {
+      "ort_uretim_sn": 19.3,
+      "max_uretim_sn": 45.82
+    }
+  }
+}

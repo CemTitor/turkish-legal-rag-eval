@@ -13,11 +13,11 @@ from app import db
 from app.db import QueryRejected, article_rows, build, check_sql, run_query
 
 CHUNKS = [
-    {"source": "4734_k", "madde": "GİRİŞ", "part": 0, "text": "Kabul Tarihi : 4/1/2002"},
-    {"source": "4734_k", "madde": "MADDE 1", "part": 0, "text": "Madde 1- Amaç"},
-    {"source": "4734_k", "madde": "MADDE 2", "part": 1, "text": "devamı"},
-    {"source": "4734_k", "madde": "MADDE 2", "part": 0, "text": "Madde 2- Kapsam"},
-    {"source": "4734_k", "madde": "GEÇİCİ MADDE 1", "part": 0, "text": "Geçici Madde 1- (Mülga: 1/1/2003 - 1/1 md.)"},
+    {"source": "6698_k", "madde": "GİRİŞ", "part": 0, "text": "Kabul Tarihi : 4/1/2002"},
+    {"source": "6698_k", "madde": "MADDE 1", "part": 0, "text": "Madde 1- Amaç"},
+    {"source": "6698_k", "madde": "MADDE 2", "part": 1, "text": "devamı"},
+    {"source": "6698_k", "madde": "MADDE 2", "part": 0, "text": "Madde 2- Kapsam"},
+    {"source": "6698_k", "madde": "GEÇİCİ MADDE 1", "part": 0, "text": "Geçici Madde 1- (Mülga: 1/1/2003 - 1/1 md.)"},
     {"source": "657_d", "madde": "MADDE 26", "part": 0,
      "text": "Madde 26 – (Değişik: ...) (Mülga birinci fıkra: ...) Memurların toplu ..." + "x" * 400},
 ]
@@ -41,16 +41,16 @@ def count(dbfile):
 
 def test_article_rows_merges_parts_and_detects_repealed():
     kanunlar, maddeler = article_rows(CHUNKS)
-    assert kanunlar == [("4734", "Kamu İhale Kanunu", "2002-01-04")]
+    assert kanunlar == [("6698", "Kişisel Verilerin Korunması Kanunu", "2002-01-04")]
     by = {(m[0], m[1]): m for m in maddeler}
-    assert by[("4734", "MADDE 2")][5] == len("Madde 2- Kapsam\ndevamı")
-    assert by[("4734", "GEÇİCİ MADDE 1")][2:4] == ("gecici", 1)
-    assert by[("4734", "GEÇİCİ MADDE 1")][6] == 1           # tamamen mülga
+    assert by[("6698", "MADDE 2")][5] == len("Madde 2- Kapsam\ndevamı")
+    assert by[("6698", "GEÇİCİ MADDE 1")][2:4] == ("gecici", 1)
+    assert by[("6698", "GEÇİCİ MADDE 1")][6] == 1           # tamamen mülga
     assert by[("657", "MADDE 26")][6] == 0                   # yalnızca bir fıkrası mülga
 
 
 def test_select_works(dbfile):
-    r = run_query("SELECT tur, COUNT(*) FROM maddeler WHERE kanun_no = '4734' GROUP BY tur ORDER BY tur", dbfile)
+    r = run_query("SELECT tur, COUNT(*) FROM maddeler WHERE kanun_no = '6698' GROUP BY tur ORDER BY tur", dbfile)
     assert r == {"columns": ["tur", "COUNT(*)"], "rows": [["asil", 2], ["gecici", 1]], "truncated": False}
 
 

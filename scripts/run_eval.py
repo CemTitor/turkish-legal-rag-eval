@@ -1,12 +1,12 @@
 """Golden set üzerinde arama kalitesini ölçer ve results/<ad>/ altına rapor yazar.
 
-  uv run python -m scripts.run_eval --name phase1_dense --retriever dense
-  uv run python -m scripts.run_eval --name phase2_hard_dense --questions eval/hard.jsonl   (zor sorular, Faz 2.0)
+  uv run python -m scripts.run_eval --name dense --retriever dense
+  uv run python -m scripts.run_eval --name fixed_dense --retriever dense --collection mevzuat_fixed
 
 Çıktılar:
   results/<ad>/metrics.json        özet sayılar (karşılaştırma tablosu için)
   results/<ad>/per_question.jsonl  her sorunun sırası ve ilk 5 sonucu
-  results/<ad>/rapor.md            okunabilir rapor + senin notların için boş bölüm
+  results/<ad>/rapor.md            okunabilir rapor
 
 Ölçüm kuralları:
   - Bir soru "bulundu" sayılır: beklenen (kaynak, madde) ilk k parçanın içindeyse.
@@ -143,7 +143,7 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
         "",
         "Cevap kalitesi ayrı ölçülür: `scripts/run_answers.py` (results/<ad>_answers/).",
         "",
-        f"Notlar faz dosyasında: `results/notlar/{meta['name'].split('_')[0]}.md`",
+        "Notlar: `results/notlar/sonuclar.md`",
         "",
     ]
     return "\n".join(L)
@@ -151,11 +151,11 @@ def render_report(meta: dict, summary: dict, rows: list[dict]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", required=True, help="ör. phase1_dense")
+    ap.add_argument("--name", required=True, help="ör. dense")
     ap.add_argument("--retriever", choices=RETRIEVERS, default="dense")
     ap.add_argument("--collection", default=settings.collection,
                     help="varsayılan .env'deki COLLECTION (mevzuat_clean). Faz 1'i tekrar etmek için: mevzuat")
-    ap.add_argument("--questions", default=str(GOLDEN), help="soru dosyası (ör. eval/hard.jsonl)")
+    ap.add_argument("--questions", default=str(GOLDEN), help="soru dosyası")
     a = ap.parse_args()
 
     raw = Path(a.questions).read_bytes()
@@ -189,7 +189,7 @@ def main() -> None:
                                       encoding="utf-8")
     (out / "per_question.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                                             encoding="utf-8")
-    # rapor tamamen üretilmiş içerik: notlar results/notlar/phaseN.md'de, üzerine yazmak güvenli
+    # rapor tamamen üretilmiş içerik: notlar results/notlar/sonuclar.md'de, üzerine yazmak güvenli
     (out / "rapor.md").write_text(render_report(meta, summary, rows), encoding="utf-8")
 
     t = summary["TOPLAM"]

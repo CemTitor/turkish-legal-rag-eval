@@ -28,7 +28,7 @@ def load_chunks(collection: str) -> list[dict]:
 
 
 def _doc_text(c: dict) -> str:
-    # Dense ile aynı metin (madde stratejisinde kaynak + madde etiketi de aranabilir: "4734 madde 21").
+    # Dense ile aynı metin (madde stratejisinde kaynak + madde etiketi de aranabilir: "657 madde 104").
     return embed_text(c)
 
 
@@ -105,7 +105,7 @@ def normalize_madde(madde: str) -> str:
 
 
 def get_article(kanun: str, madde: str, collection: str | None = None) -> list[dict]:
-    """Kanun numarası ('4734') ve madde ('21') ile maddenin tam metni. Parçalar birleştirilir.
+    """Kanun numarası ('657') ve madde ('21') ile maddenin tam metni. Parçalar birleştirilir.
     Aynı etiket kanunda birden çok kez geçebilir (occurrence): her biri ayrı döner."""
     label = normalize_madde(madde)
     groups: dict[tuple, list[dict]] = {}

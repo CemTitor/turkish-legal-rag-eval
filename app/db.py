@@ -1,6 +1,6 @@
 """Salt-okunur SQL aracı (Faz 3.3): kanun ve madde istatistikleri için SQLite.
 
-Neden SQL? "4734'te kaç madde var", "hangi kanunda en çok mülga madde var" gibi sorular
+Neden SQL? "657'de kaç madde var", "hangi kanunda en çok mülga madde var" gibi sorular
 anlamsal aramayla cevaplanmaz; sayma, gruplama, sıralama ister. Agent bunun için query_db'yi seçer.
 
 Veritabanı chunk dosyasından üretilir (scripts/build_db.py), git'e girmez.
@@ -32,15 +32,13 @@ MAX_ROWS = 200
 MAX_SECONDS = 2.0
 
 KANUN_ADLARI = {
-    "4734": "Kamu İhale Kanunu",
     "657": "Devlet Memurları Kanunu",
-    "4982": "Bilgi Edinme Hakkı Kanunu",
     "6698": "Kişisel Verilerin Korunması Kanunu",
 }
 
 SCHEMA = """\
 CREATE TABLE kanunlar (
-    kanun_no     TEXT PRIMARY KEY,   -- '4734', '657', '4982', '6698'
+    kanun_no     TEXT PRIMARY KEY,   -- '657', '6698'
     ad           TEXT NOT NULL,
     kabul_tarihi TEXT                -- ISO: 2002-01-04
 );

@@ -61,7 +61,7 @@ def upsert(chunks: list[Chunk], collection: str) -> None:
             collection,
             vectors_config=VectorParams(size=settings.embed_dim, distance=Distance.COSINE),
         )
-    # Madde stratejisinde kaynak + madde ön eki embedding'e girer: "4734 MADDE 21" sorgusu doğru yeri bulsun.
+    # Madde stratejisinde kaynak + madde ön eki embedding'e girer: "657 MADDE 104" sorgusu doğru yeri bulsun.
     vectors = embed([embed_text(c.to_dict()) for c in chunks])
     client.upsert(
         collection,

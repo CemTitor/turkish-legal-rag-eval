@@ -1,9 +1,8 @@
 """LLM hakem eval'i (Faz 4.4): kaydedilmiş bir cevap çalıştırmasını hakeme puanlatır.
 
-  uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2
-  uv run python -m scripts.run_judge --answers phase2_hard_answers_dense_v2
-  uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2 --only kv01,dm07   (hızlı deneme)
-  uv run python -m scripts.run_judge --answers phase4_g100_answers_dense_v2 --prompt v1          (eski hakem)
+  uv run python -m scripts.run_judge --answers answers_v2
+  uv run python -m scripts.run_judge --answers answers_v2 --only kv01,dm07   (hızlı deneme)
+  uv run python -m scripts.run_judge --answers answers_v2 --prompt v1        (eski hakem)
 
 Cevap modeli yeniden çalışmaz. Modelin gördüğü bağlam, aynı arama yeniden koşularak kurulur (arama
 deterministik); kaydedilen kaynak listesiyle eşleşmeyen soru raporda işaretlenir.
@@ -272,7 +271,7 @@ def main() -> None:
     from app.retrieval import RETRIEVERS
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--answers", required=True, help="results/ altındaki cevap çalıştırması, ör. phase4_g100_answers_dense_v2")
+    ap.add_argument("--answers", required=True, help="results/ altındaki cevap çalıştırması, ör. answers_v2")
     ap.add_argument("--only", default=None, help="virgülle soru id'leri (hızlı deneme; dosyalar yazılmaz)")
     ap.add_argument("--prompt", default=settings.judge_prompt, help="hakem prompt sürümü (prompts/judge/vN.yaml)")
     ap.add_argument("--report-only", action="store_true",
