@@ -23,9 +23,9 @@ Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama
 | Agent, doğru araç seçimi (tool selection) + tam bilgi | **8 / 8** (agent-v2), 7 / 8 (agent-v1) |
 | CI kapısı (regression gate) | Recall@10 1 sorudan fazla düşerse PR kırmızı |
 
-![Arayüz: soru, kaynak etiketli cevap, kod doğrulaması ve modele verilen 5 madde](docs/soru_sor.png)
+![Ask sekmesi: soru, kaynak etiketli cevap, kod doğrulaması ve modele verilen 5 madde](docs/ask_answer.png)
 
-*Streamlit arayüzü: cevap `[1]` ile 657 MADDE 27'ye atıf yapıyor, kod doğrulaması temiz, beklenen madde bağlamda ilk sırada; altta cevabın hangi parçalama, embedding, koleksiyon ve arama yöntemiyle üretildiği.*
+*Streamlit arayüzü (EN; sorular, cevaplar ve kanun metni Türkçe): "Veri sorumlusuna başvurmadan doğrudan Kurula şikâyette bulunulabilir mi?" sorusuna cevap `[K2]` ile beklenen maddeye (6698 MADDE 14) atıf yapıyor, kod doğrulaması temiz; altta cevabın hangi parçalama, embedding, koleksiyon, arama yöntemi ve prompt ile üretildiği. Burada prompt v2 seçili: varsayılan v1 bu soruya yanlışlıkla "Evet" diyor (iki hakem de incorrect).*
 
 ## Sonuçlar (results)
 
@@ -45,9 +45,11 @@ Recall@5 / MRR. LLM bağlamda (context) ilk 5 parçayı gördüğü için en ön
 - **Hibrit dense'i geçmedi:** üç stratejide de BM25 eklemek dense'ten kötü. Sorular günlük dilde, kanun resmi dilde: "Kamu kurumları KVKK'yı ihlal ederse ne olur?" sorusunun cevabı 18. maddede "eylemlerin kamu kurum ve kuruluşları ... bünyesinde işlenmesi hâlinde ... disiplin hükümlerine göre işlem yapılır" diye geçiyor. Dense bu maddeyi 1. sırada buluyor, BM25 ilk 10'da bulamıyor, hibrit 3. sıraya düşürüyor. BM25 tek başına R@5 0.795'te kaldığı için RRF iyi sıralamayı zayıf listeyle eşit ağırlıkta karıştırıp bozuyor. Hibrit, ürün kodu, hata kodu gibi birebir terimlerin belirleyici olduğu teknik belgelerde kazanır; bu veride sorudaki kelime çoğu zaman metinde yok.
 - **Sabit boyut biraz önde, ama kural yüzünden:** bir sabit parça birden çok maddeyi kapsayabiliyor ve kapsadığı her madde isabet sayılıyor. İlk 5 sırada sabit parça 6.0, anlamsal 7.0, madde 4.3 madde kapsıyor. Yalnızca parçanın ilk maddesi sayılırsa dense R@5: madde 0.925, sabit 0.755, anlamsal 0.765. **Karar:** varsayılan madde + dense (kesin "MADDE X" atıfı yalnızca onunla mümkün); reranker seçenek olarak açık.
 
-![Arayüzde karşılaştırma: parçalama × arama yöntemi, Recall@5; en iyi hücre ★](docs/karsilastirma.png)
+![Comparison sekmesi, Chunking görünümü: parçalama × arama yöntemi, Recall@5; en iyi hücre ★](docs/compare_chunking_r5.png)
 
-*Arayüzün Karşılaştırma sekmesi: aynı tablo, bir eksen değişirken diğerleri sabit (arama yöntemi, parçalama ya da embedding modeli).*
+*Arayüzün Comparison sekmesi: aynı tablo; bir eksen değişirken diğerleri sabit (arama yöntemi, parçalama ya da embedding modeli). Yukarıda Chunking görünümü, R@5; aşağıda Retrieval method görünümü (madde + bge-m3 sabit, dört metrik).*
+
+![Comparison sekmesi, Retrieval method görünümü: madde + bge-m3 ile beş arama yöntemi, R@1 / R@5 / R@10 / MRR](docs/compare_method.png)
 
 ### 1b. Embedding modeli: bge-m3 / Bilge-embedding-1B
 
@@ -60,7 +62,11 @@ Aynı madde bazlı parçalar (643, `mevzuat_clean` ile aynı parçalama), yalnı
 
 - **Bilge tek başına reranker'a yaklaşıyor:** dense R@5 0.925 → 0.980; bge-m3 + reranker 0.985, ama soru başına ~2 sn yerine ~0.13 sn.
 - **Kazanç KVKK sorularında:** KVKK R@5 0.90 → 0.98; bge-m3'ün kaçırdığı "Kurul kaç üyeden oluşur" (sıra 11 → 1) ve "Kurumun gelirleri" (18 → 1) ilk sıraya çıkıyor. 657 sorularında fark yok (0.973).
-- **Reranker'dan sonra fark kalmıyor:** iki model de 0.975-0.985. Hibritte de Bilge önde değil (R@5 0.905 / 0.915).
+- **R@1'de dört yöntemin dördünde de Bilge önde:** dense 0.780 → 0.820, hybrid 0.665 → 0.725, dense + reranker ve hybrid + reranker 0.830 → 0.840. Doğru madde daha sık ilk sırada geliyor.
+
+![Comparison sekmesi, Embedding model görünümü: aynı madde parçalarıyla bge-m3 / Bilge-embedding-1B, R@1](docs/compare_embedding_r1.png)
+
+- **Reranker'dan sonra R@5 farkı kalmıyor:** iki model de 0.975-0.985. Hibritte de Bilge önde değil (R@5 0.905 / 0.915).
 - **Varsayılan bge-m3 kaldı:** Bilge Ollama'da yok, erişimi lisans onayı ve Hugging Face girişi istiyor, 2.5 GB ve torch gerektiriyor; Docker imajına girmiyor. Koleksiyon `mevzuat_bilge` olarak seçilebilir.
 
 ### 2. Cevap üretimi (generation): prompt v1 / v2 / v3
@@ -149,7 +155,7 @@ Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde
 
 Parçalama ve maddelerin embedding'i indekslemede bir kez yapılır (`scripts/ingest.py` → Qdrant). Arayüzün her sekmesi akışın bir ya da birkaç aşamasını gösterir:
 
-![Arayüz sekmeleri ve her birinin RAG aşaması](docs/sekmeler.png)
+![Arayüzün tamamı: sekmeler, her birinin RAG aşaması ve Agent sekmesi](docs/ui_overview.png)
 
 ## Teknolojiler (tech stack)
 

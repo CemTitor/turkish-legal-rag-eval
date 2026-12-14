@@ -630,7 +630,8 @@ def _show_styled(df: pd.DataFrame, per_column: bool) -> None:
     else:
         lo, best = df.min().min(), df.max().max()
         styler = df.style.apply(lambda c: _shade(c, lo, best)).format(_star_best(best), na_rep="–")
-    st.dataframe(styler, width="stretch")
+    st.dataframe(styler, width="stretch",  # yöntem/parçalama adı ("hybrid_rerank") kesilmesin
+                 column_config={"_index": st.column_config.TextColumn(width="medium")})
 
 
 def _compare_table(names: list[str], data: dict[str, dict]) -> None:
