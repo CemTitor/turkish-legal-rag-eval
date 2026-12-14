@@ -12,7 +12,7 @@ def dense_search(question: str, k: int = 5, collection: str | None = None) -> li
     from app.embed import embed
 
     client = QdrantClient(url=settings.qdrant_url)
-    return client.query_points(collection or settings.collection, query=embed([question])[0], limit=k).points
+    return client.query_points(collection or settings.collection, query=embed([question], collection, kind="query")[0], limit=k).points
 
 
 if __name__ == "__main__":

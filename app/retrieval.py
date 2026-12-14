@@ -40,7 +40,8 @@ def dense(question: str, n: int, collection: str | None = None) -> list[dict]:
     from app.embed import embed
 
     client = QdrantClient(url=settings.qdrant_url)
-    hits = client.query_points(collection or settings.collection, query=embed([question])[0], limit=n).points
+    vector = embed([question], collection, kind="query")[0]
+    hits = client.query_points(collection or settings.collection, query=vector, limit=n).points
     return [h.payload for h in hits]
 
 

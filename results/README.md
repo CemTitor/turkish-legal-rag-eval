@@ -48,6 +48,34 @@ Köken kırılımı (madde, R@5 dense → dense + reranker): `web_kvkk_100_soru`
 
 Gerçek değer iki satır arasında. **Karar:** varsayılan madde + dense; kesin `MADDE X` atıfı yalnızca madde parçalarıyla mümkün. Reranker en büyük kazancı veriyor (R@1 +5-11 puan) ama soru başına ~2 sn ekliyor; seçenek olarak açık. Hibrit üç stratejide de dense'in altında.
 
+### Embedding modeli: bge-m3 / Bilge-embedding-1B
+
+```bash
+uv run --group rerank hf auth login                                         # model lisans onaylı ve erişimi kısıtlı (gated)
+uv run --group rerank python -m scripts.ingest --collection mevzuat_bilge   # 643 madde parçası, MPS'te ~3 dk
+uv run --group rerank python -m scripts.run_eval --name bilge_dense --retriever dense --collection mevzuat_bilge
+```
+
+Koleksiyon → model eşlemesi `app/embed.py` (`EMBED_MODELS`); `mevzuat_bilge` Bilge ile, diğerleri bge-m3 ile kodlanır. Bilge soruya model kartındaki talimatı ekler ("Yönerge: Bir soru verildiğinde, soruyu yanıtlayan pasajları getirin / Sorgu: "), maddeye eklemez; mean pooling + L2 normalize, bf16.
+
+| Embedding | Yöntem | R@1 | R@5 | R@10 | MRR | 100 soru |
+|---|---|---|---|---|---|---|
+| bge-m3 | dense | 0.780 | 0.925 | 0.965 | 0.863 | 7.6 sn |
+| Bilge-1B | dense | **0.820** | **0.980** | **0.990** | 0.899 | 12.8 sn |
+| bge-m3 | hibrit (RRF) | 0.665 | 0.915 | 0.945 | 0.784 | 7.3 sn |
+| Bilge-1B | hibrit (RRF) | 0.725 | 0.905 | 0.965 | 0.823 | 12.9 sn |
+| bge-m3 | dense + reranker | 0.830 | **0.985** | **0.990** | 0.902 | 200 sn |
+| Bilge-1B | dense + reranker | **0.840** | 0.975 | **0.990** | **0.905** | 195 sn |
+| bge-m3 | hibrit + reranker | 0.830 | **0.985** | 0.985 | 0.903 | 194 sn |
+| Bilge-1B | hibrit + reranker | **0.840** | **0.985** | 0.985 | **0.905** | 196 sn |
+
+Köken kırılımı (dense R@5, bge-m3 → Bilge): KVKK 100 soru (50) 0.90 → 0.98, KVKK birleşik (3) 0.83 → 1.00, 657 testi (37) 0.97 → 0.97, memurlar.net (10) 0.90 → 1.00.
+
+- **Soru soru (dense, 26 soruda sıra değişti):** Bilge'nin öne çıkardıkları kv45 "Kurul kaç üyeden oluşur" 11 → 1, kv49 "Kurumun gelirleri" 18 → 1, kv03 "KVKK kimleri kapsar" 7 → 1, kv05 "kısmi istisna" 7 → 1, dm47 "askere giden memur" 6 → 1, kv01 yok → 2. Geriye düşürdükleri kv14 "ne kadar saklanabilir" 1 → 7, dm31 "geçici personel" 7 → ilk 10'da yok. Kalan değişimler 1 ↔ 2-3 arası.
+- **Reranker farkı kapatıyor:** reranker ilk 20 adayı yeniden sıraladığı için iki modelin aday havuzu yeterince iyi; sonuç 0.975-0.985.
+- **Maliyet:** Bilge 2.5 GB (bf16), torch + transformers ister, Ollama'da yok; ilk indeksleme MPS'te 3 dk 16 sn. Sorgu başına embedding ~0.13 sn (bge-m3 ~0.08 sn).
+- **Karar:** varsayılan bge-m3 kalıyor (Ollama ile tek kurulum, Docker'da çalışıyor). Reranker kullanılamayan bir ortamda Bilge, dense aramayı reranker seviyesine en ucuz yoldan çıkarıyor.
+
 ## 2. Cevap üretimi: prompt v1 / v2 / v3
 
 ```bash

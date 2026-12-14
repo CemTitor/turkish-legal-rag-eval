@@ -56,13 +56,13 @@ def upsert(chunks: list[Chunk], collection: str) -> None:
     from app.embed import embed
 
     client = QdrantClient(url=settings.qdrant_url)
-    if not client.collection_exists(collection):
+    # Madde stratejisinde kaynak + madde ön eki embedding'e girer: "657 MADDE 104" sorgusu doğru yeri bulsun.
+    vectors = embed([embed_text(c.to_dict()) for c in chunks], collection, kind="document")
+    if not client.collection_exists(collection):  # boyut modelden: bge-m3 1024, Bilge 2048
         client.create_collection(
             collection,
-            vectors_config=VectorParams(size=settings.embed_dim, distance=Distance.COSINE),
+            vectors_config=VectorParams(size=len(vectors[0]), distance=Distance.COSINE),
         )
-    # Madde stratejisinde kaynak + madde ön eki embedding'e girer: "657 MADDE 104" sorgusu doğru yeri bulsun.
-    vectors = embed([embed_text(c.to_dict()) for c in chunks])
     client.upsert(
         collection,
         points=[PointStruct(id=c.id, vector=v, payload=c.to_dict()) for c, v in zip(chunks, vectors)],

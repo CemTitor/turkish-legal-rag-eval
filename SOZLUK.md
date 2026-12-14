@@ -14,7 +14,7 @@ Bu dosya projede geçen kavramları ve kullanılan komut/dosyaları açıklar.
 9. [Sıra (rank), top-k ve neden farklı maddeler gelir](#9-sıra-rank-top-k-ve-neden-farklı-maddeler-gelir)
 10. [Eval seti: kaynak, sızıntı, etiket](#10-eval-seti-kaynak-sızıntı-etiket)
 11. [Kod notları: Türkçe büyük/küçük harf, search betiği](#11-kod-notları)
-12. [Dipnot temizliği, hibrit neden kaybetti](#12-dipnot-temizliği-hibrit-neden-kaybetti)
+12. [Dipnot temizliği, hibrit, embedding modeli](#12-dipnot-temizliği-hibrit-embedding-modeli)
 13. [BASWE projeleriyle karşılaştırma ve teknoloji sözlüğü](#13-baswe-projeleriyle-karşılaştırma-ve-teknoloji-sözlüğü)
 14. [Cevap ölçümü, ret türleri, hakem, API](#14-cevap-ölçümü-ret-türleri-hakem-api)
 
@@ -79,7 +79,7 @@ Python projesinin **kimlik kartı ve alışveriş listesi**. JavaScript'teki `pa
 | Bölüm | Anlamı |
 |---|---|
 | `[project] name, version` | Projenin adı ve sürümü |
-| `requires-python = ">=3.11"` | En az Python 3.11 gerekir |
+| `requires-python = ">=3.12"` | En az Python 3.12 gerekir |
 | `dependencies` | Kullanılan kütüphaneler (aşağıda) |
 | `[dependency-groups] dev` | Sadece geliştirirken lazım olanlar (pytest) |
 | `[tool.pytest...]` | Testler `tests/` klasöründe, `app` modülü proje kökünden bulunsun |
@@ -286,7 +286,7 @@ Bu projedeki gerçek sonuç (golden set, 100 soru):
 | v2 | 87 | 9 | **4** | 7 | 0.56 |
 | v3 | 90 | 7 | 7 | 7 | – |
 
-v2, eski küçük sette çelişkili cevapları ve citation hatalarını azalttığı için seçilmişti. 100 soruda ise "benzer kelime yetmez, reddet" kuralı doğru madde bağlamdayken fazladan ret getirdi; iki hakem de v1'i önde buldu. Bu yüzden varsayılan `.env`'de `PROMPT_VERSION=v1`; geri dönmek tek satır. Ders: küçük sette kazanan prompt, büyük sette kaybedebilir. v3'ün dersi de aynı yönde: 7B modelde her yeni kural bir hatayı düzeltip başka yerde yenisini doğuruyor. Kalan sorunlar (çelişkili cevap, boş atıf) prompt'la değil kodla, kullanıcıya uyarı göstererek ele alınıyor.
+v2, eski küçük sette çelişkili cevapları ve citation hatalarını azalttığı için seçilmişti. 100 soruda ise "benzer kelime yetmez, reddet" kuralı doğru madde bağlamdayken fazladan ret getirdi; iki hakem de v1'i önde buldu. Bu yüzden varsayılan `.env`'de `PROMPT_VERSION=v1`; geri dönmek tek satır. Ders: küçük sette kazanan prompt, büyük sette kaybedebilir. v3'ün dersi de aynı yönde: 7B modelde her yeni kural bir hatayı düzeltip başka yerde yenisini doğuruyor. Çelişkili cevap prompt'la değil kodla, kullanıcıya uyarı göstererek ele alınıyor. v1'in iki zaafını (cevabın yalnızca `[1]` olması, cevabın bir kısmının Çince yazılması) kod kontrolü henüz yakalamıyor.
 
 ### Guardrail
 Modelin etrafına **kodla** konan korkuluklar. Prompt'a "lütfen yanlış yapma" yazmak guardrail sayılmaz. Gerçek örnekler:
@@ -389,7 +389,7 @@ Hızlı deneme aracı: `uv run python -m scripts.search "soru" -k 5`. Çıktı s
 
 ---
 
-## 12. Dipnot temizliği, hibrit neden kaybetti
+## 12. Dipnot temizliği, hibrit, embedding modeli
 
 ### Dipnot temizliği
 PDF'lerde sayfa altı dipnotları ("162 2/7/2018 tarihli ve 703 sayılı KHK ile ... değiştirilmiştir.") pypdf ile madde metninin arasına karışıyordu. `strip_footnotes` bunları **başlangıç** (satır başı: numara + tarih + "tarihli") ve **bitiş** (-mıştır./-miştir. ile biten satır) desenleriyle siler. Bitiş 8 satır içinde bulunamazsa blok silinmez (madde metnini yanlışlıkla silmemek için **muhafazakâr** tasarım). Sonuç: 657'nin %16'sı dipnottu, dipnotların ~%97'si yakalandı.
@@ -406,6 +406,20 @@ Soru: "Kişisel Verileri Koruma Kurulu kaç üyeden oluşur?"
 
 ### Özet: "Hibrit arama kullandın mı?"
 > "Denedim ve ölçtüm. Madde parçalarında dense R@5 0.925, BM25 0.795, RRF ile hibrit 0.915; sabit ve anlamsal parçalamada da hibrit dense'in altında kaldı. Eşit ağırlıklı RRF zayıf listenin hatalarını taşıdı. RRF ağırlığını ayarlayabilirdim ama 100 soruda bu test setine göre ayar olurdu, yapmadım. Asıl kazanç soruyu ve parçayı birlikte okuyan reranker'dan geldi: R@5 0.985."
+
+### Embedding modeli karşılaştırması: bge-m3 / Bilge-embedding-1B
+Aynı 643 madde parçası iki modelle ayrı koleksiyonlara indekslendi (`mevzuat_clean` bge-m3, `mevzuat_bilge` Bilge), aynı 100 soru soruldu. Tek değişken embedding modeli.
+
+| | Dense R@5 | Dense MRR | Dense + reranker R@5 |
+|---|---|---|---|
+| bge-m3 (568M, 1024 boyut) | 0.925 | 0.863 | 0.985 |
+| Bilge-embedding-1B (1.3B, 2048 boyut) | **0.980** | **0.899** | 0.975 |
+
+- **Talimatlı embedding (instruction-aware):** Bilge soruyu "Yönerge: Bir soru verildiğinde, soruyu yanıtlayan pasajları getirin / Sorgu: ..." diye, maddeyi düz metin olarak kodlar. Soru ile cevap farklı türde metinler olduğu için model ikisini farklı ele alır (asimetrik arama). bge-m3'te ikisi aynı kodlanır. İndekslerken ve ararken aynı kural uyulmazsa vektörler uyuşmaz; bu yüzden `app/embed.py` koleksiyona göre modeli ve soru/belge türünü seçer.
+- **Neden Türkçe model kazandı:** kazanç KVKK sorularında (R@5 0.90 → 0.98). "Kurul kaç üyeden oluşur" sorusunu bge-m3 11. sıraya, Bilge 1. sıraya koydu; "Kurul" ile "Kişisel Verileri Koruma Kurulu" arasındaki bağı Türkçe ağırlıklı eğitilmiş modelin daha iyi kurduğunu düşünüyoruz (bu bir yorum, ayrıca ölçülmedi).
+- **Reranker farkı kapatıyor:** reranker ilk 20 adayı yeniden sıraladığı için iki modelin de havuzu yeterli. Yani Bilge, reranker'ın ~2 sn'lik işini embedding aşamasında ~0.13 sn'de yapıyor.
+- **Neden varsayılan olmadı:** Ollama'da yok; Hugging Face'te **gated** (erişim kısıtlı: lisans onayı ve giriş gerekiyor), 2.5 GB ve torch istiyor, Docker imajına girmiyor.
+- **Teknik terimler:** **MPS** (Metal Performance Shaders) Mac GPU'sunda torch çalıştırma yolu. **bf16** (bfloat16) sayıları 16 bitte tutan biçim: bellek yarıya iner, embedding kalitesi pratikte değişmez. **trust_remote_code** modelin kendi Python kodunu (burada çift yönlü Llama) çalıştırmaya izin verir; çalıştırmadan önce kodu okuduk (yalnızca torch ve transformers, ağ ya da dosya erişimi yok). **Mean pooling** her token'ın vektörünün ortalamasını alıp tek metin vektörü yapmak.
 
 ---
 
@@ -436,7 +450,8 @@ Kaynak: 27 AI project.
 | Citation doğrulama | ✅ | Hybrid RAG, KG-RAG Faz 4 |
 | FastAPI `/ask`, `/metrics` | ✅ | Hybrid RAG, Research Assistant, Gateway |
 | SQL aracı: sadece SELECT, salt-okunur kullanıcı | ✅ | Text-to-SQL |
-| Model karşılaştırması | ⛔ kesildi | Cost Autopilot, Slotfill |
+| LLM karşılaştırması (Qwen / Llama) | ⛔ kesildi | Cost Autopilot, Slotfill |
+| Embedding modeli karşılaştırması (bge-m3 / Bilge-1B) | ✅ | Hybrid RAG, Groundtruth |
 | CI kapısı (Recall@10 1 sorudan fazla düşerse PR kırılır) | ✅ | Regression Detection, Groundtruth, LLM-as-Judge |
 | LLM hakem: cevap doğruluğu, soruyla ilgililik, faithfulness, atıf doğruluğu; human evaluation ve ikinci hakem | ✅ | Hybrid RAG, Groundtruth, LLM-as-Judge |
 | Parçalama stratejisi karşılaştırması (sabit, yapıya duyarlı, anlamsal; retrieval) | ✅ | Hybrid RAG, Groundtruth |
@@ -462,6 +477,7 @@ Kaynak: 27 AI project.
 
 **Embedding ve arama**
 - **text-embedding-3-small**: OpenAI embedding modeli. Bizdeki karşılığı **bge-m3** ✅.
+- **Bilge-embedding-1B** ✅ (karşılaştırma): TÜBİTAK BİLGEM'in Türkçe embedding modeli, Hugging Face'ten; `mevzuat_bilge` koleksiyonu (bkz. bölüm 12).
 - **SigLIP / CLIP**: Görselleri vektöre çevirir (çok kipli RAG).
 - **Whisper**: Sesi yazıya çevirir.
 - **BM25 / rank_bm25** ✅: Anahtar kelime araması.
@@ -507,7 +523,7 @@ Kaynak: 27 AI project.
 **Altyapı ve gözlemlenebilirlik**
 - **FastAPI** ✅: Python REST API çatısı (`app/api.py`).
 - **Docker, docker-compose** ✅: Konteyner.
-- **Prometheus** ✅ (`/metrics` formatı; toplayıcı sunucu Faz 5): Metrik toplar. **Grafana**: Panoda gösterir.
+- **Prometheus** ✅ (yalnızca `/metrics` formatı; toplayıcı sunucu kurulmadı): Metrik toplar. **Grafana**: Panoda gösterir.
 - **OpenTelemetry**: Her adımı "span" ile izleyen dağıtık izleme.
 - **Celery**: Arka plan görev kuyruğu. **Cron**: Zamanlanmış işler.
 - **Token bucket**: Hız sınırlama algoritması.
@@ -515,7 +531,7 @@ Kaynak: 27 AI project.
 
 **Arayüz ve CI**
 - **Streamlit** ✅: Hızlı Python arayüzü. **React**: Web arayüzü kütüphanesi.
-- **GitHub Actions** 🔜: Her pull request'te eval'i otomatik çalıştırır.
+- **GitHub Actions** ✅: Her push ve pull request'te testleri, PR'da retrieval kapısını çalıştırır.
 - **Slack webhooks**: Uyarıları Slack'e gönderir. **PyGithub**: Koddan PR/issue açar.
 
 **Belge işleme ve klasik ML**

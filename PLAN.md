@@ -11,7 +11,7 @@
 | 2 | Arama kalitesi + cevap | Dipnot temizliği, BM25 + RRF hibrit, reranker, `/ask`, citation doğrulama, prompt v1 → v2 → v3 | ✅ |
 | 3 | MCP ve agent | TypeScript MCP sunucusu, agent, salt-okunur SQL aracı + guardrail | ✅ |
 | 4 | Ölçüm | 100 soruluk golden set, parçalama karşılaştırması, LLM hakem + human evaluation + ikinci hakem, CI regresyon kapısı | ✅ |
-| 5 | Dağıtım + hazırlık | Sadeleştirme, Docker Compose + seed script, README, sözlük | 🔄 |
+| 5 | Dağıtım + hazırlık | Sadeleştirme, Docker Compose + seed script, embedding karşılaştırması, README, sözlük | ✅ |
 
 Sonuçlar [README.md](README.md#sonuçlar) ve [results/README.md](results/README.md) içinde. Bütün ölçümler aynı 100 soruluk setle (`eval/golden.jsonl`) yapılır.
 
@@ -25,14 +25,15 @@ Soru → /ask (FastAPI)
 Agent (MCP client) ──→ MCP server (TS): search_mevzuat · get_madde · query_db (sadece SELECT)
 ```
 
-## Faz 5: Dağıtım ve hazırlık 🔄
+## Faz 5: Dağıtım ve hazırlık ✅
 
 | # | İş | Bitti sayılır |
 |---|---|---|
 | 5.0 ✅ | **Sadeleştirme:** korpus iki kanuna (657, 6698), ölçüm tek sete (100 soru) indirildi; eski setler (`golden_v1`, zor set, uydurma tuzakları) ve sonuçları kaldırıldı. Bütün ölçümler yeni korpusla yeniden koşuldu: 3 parçalama × 5 arama, prompt v1/v2/v3, hakem v2, agent v1/v2, CI referansı | README'de dört tablo (parçalama × arama, prompt, hakem, agent); her tablo aynı set ve korpusla |
 | 5.1 ✅ | **Docker Compose:** API, Qdrant ve Streamlit arayüzü tek komutla ayağa kalkar (Ollama host'ta). **Seed script** korpusu indeksler: inceleyen kişi `docker compose up` ve tek komutla sistemi deneyebilir | Temiz bir makinede `docker compose up` + seed ile `/ask` ve arayüz çalışıyor; README'de adımlar |
-| 5.5 | **README**: sayılar önce, "işe yaramayanlar" ve "bilinçli olarak yapılmayanlar" | 1 dakikada proje anlaşılıyor |
-| 5.6 | `SOZLUK.md` son tekrar | Hiçbir terimde takılmıyorum |
+| 5.8 ✅ | **Embedding karşılaştırması:** Bilge-embedding-1B (TÜBİTAK BİLGEM, Türkçe) ile bge-m3 aynı madde parçalarında, dense / hibrit / reranker'lı | README'de tablo; varsayılan değişip değişmeyeceği gerekçeli |
+| 5.5 ✅ | **README**: sayılar önce, "işe yaramayanlar" ve "bilinçli olarak yapılmayanlar" | 1 dakikada proje anlaşılıyor |
+| 5.6 ✅ | `SOZLUK.md` son tekrar | Hiçbir terimde takılmıyorum |
 
 ## Kesilenler ⛔
 

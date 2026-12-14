@@ -6,7 +6,18 @@
 - **Eval:** 100 soruluk dış kaynaklı golden set; arama (Recall@k, MRR), cevap (ret, citation) ve LLM hakem (doğruluk, faithfulness, citation precision) ölçümü; hakem insanla ve ikinci bir hakemle denetleniyor; CI'da retrieval regresyon kapısı.
 - **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
-Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama, reranker, prompt sürümü) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
+Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama, reranker, embedding modeli, prompt sürümü) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
+
+**Öne çıkanlar (100 soru):**
+
+| Ne ölçüldü | Sonuç |
+|---|---|
+| Arama, doğru madde ilk 5'te (Recall@5) | dense 0.925 → reranker ile **0.985**; Türkçe embedding (Bilge-1B) reranker'sız **0.980** |
+| Hibrit arama (BM25 + dense) | dense'i **geçmedi** (0.915) |
+| Cevap doğruluğu (LLM hakem / ikinci hakem) | **0.61 / 0.69**; cevap verilen sorularda 0.66 / 0.74 |
+| Kodla yakalanamayan yanlış | 15 yanlış cevabın 9'u kod kontrolünden temiz geçiyor; hakem yakalıyor |
+| Agent, doğru araç + tam bilgi | **8 / 8** (agent-v2), 7 / 8 (agent-v1) |
+| CI kapısı | Recall@10 1 sorudan fazla düşerse PR kırmızı |
 
 ## Sonuçlar
 
@@ -26,6 +37,20 @@ Recall@5 / MRR. LLM bağlamda ilk 5 parçayı gördüğü için en önemli sayı
 - **Hibrit dense'i geçmedi:** üç stratejide de BM25 eklemek dense'ten kötü. Bu veride kelime eşleşmesi anlamsal aramaya bir şey katmıyor.
 - **Sabit boyut biraz önde, ama kural yüzünden:** bir sabit parça birden çok maddeyi kapsayabiliyor ve kapsadığı her madde isabet sayılıyor. İlk 5 sırada sabit parça 6.0, anlamsal 7.0, madde 4.3 madde kapsıyor. Yalnızca parçanın ilk maddesi sayılırsa dense R@5: madde 0.925, sabit 0.755, anlamsal 0.765. **Karar:** varsayılan madde + dense (kesin "MADDE X" atıfı yalnızca onunla mümkün); reranker seçenek olarak açık.
 
+### 1b. Embedding modeli: bge-m3 / Bilge-embedding-1B
+
+Aynı madde parçaları, iki embedding modeli. [Bilge-embedding-1B](https://huggingface.co/BILGEM-AI/Bilge-embedding-1B) TÜBİTAK BİLGEM'in Türkçe modeli (1.3B parametre, 2048 boyut); soruyu talimatla, maddeyi düz metin olarak kodluyor.
+
+| Embedding | Dense R@1 | Dense R@5 | Dense MRR | Dense + reranker R@5 / MRR | 100 soru (dense) |
+|---|---|---|---|---|---|
+| bge-m3 (Ollama) | 0.780 | 0.925 | 0.863 | **0.985** / 0.902 | 7.6 sn |
+| Bilge-embedding-1B (MPS) | **0.820** | **0.980** | **0.899** | 0.975 / **0.905** | 12.8 sn |
+
+- **Bilge tek başına reranker'a yaklaşıyor:** dense R@5 0.925 → 0.980; bge-m3 + reranker 0.985, ama soru başına ~2 sn yerine ~0.13 sn.
+- **Kazanç KVKK sorularında:** KVKK R@5 0.90 → 0.98; bge-m3'ün kaçırdığı "Kurul kaç üyeden oluşur" (sıra 11 → 1) ve "Kurumun gelirleri" (18 → 1) ilk sıraya çıkıyor. 657 sorularında fark yok (0.973).
+- **Reranker'dan sonra fark kalmıyor:** iki model de 0.975-0.985. Hibritte de Bilge önde değil (R@5 0.905 / 0.915).
+- **Varsayılan bge-m3 kaldı:** Bilge Ollama'da yok, erişimi lisans onayı ve Hugging Face girişi istiyor, 2.5 GB ve torch gerektiriyor; Docker imajına girmiyor. Koleksiyon `mevzuat_bilge` olarak seçilebilir.
+
 ### 2. Cevap üretimi: prompt v1 / v2 / v3
 
 Aynı arama (madde + dense), aynı model (`qwen2.5:7b-instruct`); yalnızca sistem prompt'u değişiyor. Ölçüm kodla.
@@ -36,7 +61,7 @@ Aynı arama (madde + dense), aynı model (`qwen2.5:7b-instruct`); yalnızca sist
 | v2: günlük dili kanun diline eşle, benzer kelime yetmez | 87 | 9 | 4 | **4** | 7 | 70 / 87 |
 | v3: v2 + atıf biçimi ve ret kuralları ayrıntılı | 90 | 7 | 3 | 7 | 7 | 71 / 90 |
 
-- **v2'nin katı ret kuralı bu sette pahalı:** "benzer kelime geçmesi yetmez, reddet" kuralı, doğru madde bağlamdayken 5 soruda fazladan ret getirdi (ör. "Memurlar ticaret yapabilir mi?", "Kullanılmayan yıllık izin devreder mi?").
+- **v2'nin katı ret kuralı bu sette pahalı:** "benzer kelime geçmesi yetmez, reddet" kuralı, v1'in cevapladığı 7 soruyu reddetti, 6'sında doğru madde bağlamdaydı (ör. "Memurlar ticaret yapabilir mi?", "Kullanılmayan yıllık izin devreder mi?").
 - **v3 bir şeyi düzeltmeden yenisini bozdu:** v2'den az ret, ama en çok çelişkili cevap. 7B modelde her yeni kural başka bir yerde hata doğuruyor.
 - **Hakem v1'i öne koyuyor:** answer correctness v1 0.61, v2 0.56; cevaplananda neredeyse eşit (0.66 / 0.64). Fark retten geliyor: v2'nin fazladan reddettiği 7 soruya v1 cevap verdi, bunların 2'si correct, 3'ü partial, 2'si incorrect. Yani katı kural 2 yanlış cevabı engelliyor, 5 doğru ya da yarı doğru cevabı da engelliyor. Bedeli citation precision'da küçük bir düşüş (0.86 → 0.83).
 - **İkinci hakem de aynı yönde:** v1 0.69, v2 0.64; cevaplananda eşit (0.74 / 0.74). İki hakem de v1'i önde bulduğu için **varsayılan prompt v1**. v1'in bilinen zaafı: 2 soruda cevap yalnızca `[1]`, 2 soruda yer yer Çince; kod kontrolü bunları yakalamıyor (atıf geçerli görünüyor).
@@ -78,11 +103,11 @@ Her PR'da korpus sıfırdan indekslenip 100 soru dense aramayla koşuluyor; Reca
 - **Hibrit arama (BM25 + dense, RRF):** üç parçalama stratejisinde de dense'in altında.
 - **Anlamsal parçalama:** sabit boyuttan iyi değil, madde bazlıdan da kesin atıf avantajını götürüyor.
 - **Prompt v3:** ret kurallarını ayrıntılandırmak yanlış reti azaltmadı, çelişkili cevabı artırdı.
-- **Prompt v2'nin katı ret kuralı:** bu sette v1'den 6 soru fazla reddediyor.
+- **Prompt v2'nin katı ret kuralı:** bu sette v1'den 6 soru fazla reddediyor ve iki hakemde de v1'in gerisinde.
 
 ### Bilinçli olarak yapılmayanlar
 
-Model karşılaştırması, nDCG, güven puanı (abstention), parçalamanın cevap tarafı, Kubernetes ve belge yükleme API'si; gerekçeleri [PLAN.md](PLAN.md#kesilenler-).
+LLM karşılaştırması (Qwen / Llama), nDCG, güven puanı (abstention), parçalamanın cevap tarafı, Kubernetes ve belge yükleme API'si; gerekçeleri [PLAN.md](PLAN.md#kesilenler-).
 
 ## Mimari
 
@@ -100,8 +125,8 @@ Agent (MCP client) ──→ MCP server (TS, stdio): search_mevzuat · get_madde
 
 | Alan | Kullanılan |
 |---|---|
-| Dil / araçlar | Python 3.11+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` |
-| Embedding ve LLM | Ollama: `bge-m3` (embedding), `qwen2.5:7b-instruct` (cevap), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) |
+| Dil / araçlar | Python 3.12+, uv, pytest; TypeScript (Node 23.6+, derlemesiz), `node:test` |
+| Embedding ve LLM | Ollama: `bge-m3` (embedding; karşılaştırma için Hugging Face `Bilge-embedding-1B`), `qwen2.5:7b-instruct` (cevap), `qwen2.5:14b-instruct` (hakem); `bge-reranker-v2-m3` (transformers + torch, MPS) |
 | Vektör DB / arama | Qdrant dense, BM25 (`rank-bm25`), RRF hibrit, cross-encoder reranker |
 | Veri hazırlama | `pypdf`, dipnot temizliği; madde bazlı (`app/text.py`), sabit boyutlu ve anlamsal parçalama (`app/chunking.py`) |
 | Eval | Kendi runner'ları: arama, cevap, LLM hakem; CI kapısı (GitHub Actions) |
