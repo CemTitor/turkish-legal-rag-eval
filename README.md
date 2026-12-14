@@ -10,6 +10,9 @@
 
 ![Arayüz tanıtımı: aynı soru Search, Ask ve Agent sekmelerinde; ardından Comparison ve Question set](docs/demo.gif)
 
+https://github.com/user-attachments/assets/32e819df-51cc-40b0-84cb-632e297ccf6c
+
+
 *Arayüz tanıtımı (~1,5 dk; model beklemeleri 6x hızlı, ekranda ⏩): aynı KVKK sorusu önce Search'te (yalnızca arama), sonra Ask'te (arama + LLM, kaynaklı cevap); Agent'ta eval setinden iki soru (tek araç, SQL + madde metni); sonra Comparison ve Question set. Net sürüm: [docs/demo.mp4](docs/demo.mp4). Yeniden üretmek: `scripts/demo_video.py`.*
 
 Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama, reranker, embedding modeli, prompt sürümü) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
