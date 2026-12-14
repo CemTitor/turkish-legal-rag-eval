@@ -4,7 +4,7 @@
 
 *A citation-grounded RAG assistant over Turkish law with hybrid search, and the evaluation harness that measures it: retrieval, generation, LLM-as-a-judge and agent tool use on a 100-question golden set.*
 
-- **RAG:** 2 kanun (657 Devlet Memurları, 6698 KVKK), üç parçalama (chunking) stratejisi (madde bazlı / article-based, sabit boyut / fixed-size, anlamsal / semantic), dense (bge-m3) + BM25 + RRF hibrit arama (hybrid search), cross-encoder reranker, her iddiaya `[K1]` atıfı (citation) ve kodla atıf doğrulama, kanıt yoksa "bilmiyorum" (refusal).
+- **RAG:** 2 kanun (657 Devlet Memurları, 6698 KVKK), üç parçalama (chunking) stratejisi (madde bazlı / structural (her kanun maddesi bir parça), sabit boyut / fixed-size, anlamsal / semantic), dense (bge-m3) + BM25 + RRF hibrit arama (hybrid search), cross-encoder reranker, her iddiaya `[K1]` atıfı (citation) ve kodla atıf doğrulama, kanıt yoksa "bilmiyorum" (refusal).
 - **Eval:** 100 soruluk golden set, gerçek soru-cevap kaynaklarından (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, Akdeniz Üniversitesi 657 eğitim soruları, memurlar.net izin rehberi), cevaplar kanun metnine göre kontrol edildi ([eval/README.md](eval/README.md)); arama / retrieval (Recall@k, MRR), cevap üretimi / generation (ret, atıf hatası) ve LLM hakem (LLM-as-a-judge: answer correctness, faithfulness, citation precision) ölçümü; hakem insanla (human evaluation) ve ikinci bir hakemle (second judge) denetleniyor; CI'da arama regresyon kapısı (regression gate).
 - **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
@@ -37,7 +37,7 @@ Recall@5 / MRR. LLM bağlamda (context) ilk 5 parçayı gördüğü için en ön
 
 | Parçalama | Dense | BM25 | Hibrit (RRF) | Dense + reranker | Hibrit + reranker |
 |---|---|---|---|---|---|
-| Madde bazlı / article-based (643 parça) | 0.925 / 0.863 | 0.795 / 0.661 | 0.915 / 0.784 | **0.985** / 0.902 | **0.985** / 0.903 |
+| Madde bazlı / structural (643 parça) | 0.925 / 0.863 | 0.795 / 0.661 | 0.915 / 0.784 | **0.985** / 0.902 | **0.985** / 0.903 |
 | Sabit boyut / fixed-size, 800 karakter (768) | 0.960 / 0.860 | 0.845 / 0.723 | 0.945 / 0.851 | **0.985 / 0.935** | 0.970 / 0.927 |
 | Anlamsal / semantic (535) | 0.945 / 0.850 | 0.825 / 0.697 | 0.915 / 0.816 | 0.970 / 0.913 | 0.965 / 0.919 |
 
@@ -246,7 +246,7 @@ npm test && npm run typecheck
 | `eval/` | `golden.jsonl` (100 soru), `agent.jsonl` (8 agent sorusu), `ci_baseline.json` |
 | `results/` | Her çalıştırmanın raporu; özet tablolar [results/README.md](results/README.md) |
 | `prompts/` | Sürümlenmiş prompt'lar: cevap `answer/v1-v3.yaml`, hakem `judge/v2.yaml` |
-| `ui/` | Streamlit arayüzü |
+| `ui/` | Streamlit arayüzü; arayüz dili EN / TR (sağ üstteki seçici), sorular, cevaplar ve madde metinleri Türkçe kalır |
 | `mcp/` | TypeScript MCP sunucusu, agent, testler |
 | `Dockerfile`, `docker-compose.yml` | API, seed ve arayüz imajı; Qdrant + seed + API + arayüz |
 | `docs/` | README görselleri (arayüz ekran görüntüleri) |
