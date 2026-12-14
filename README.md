@@ -2,9 +2,9 @@
 
 **Türk mevzuatı üzerinde hibrit aramalı, kaynak gösteren RAG asistanı ve onu ölçen eval altyapısı.**
 
-*A citation-grounded RAG assistant over Turkish law with hybrid search, and the evaluation harness that measures it: retrieval, generation, LLM-as-a-judge and agent tool use on a 100-question golden set.*
+*A citation-grounded RAG assistant over Turkish law with hybrid search, and the evaluation harness that measures it: retrieval, generation, LLM-as-a-judge and agent tool use on a 100-question golden set, including TÜBİTAK BİLGEM's Turkish embedding model Bilge-embedding-1B against bge-m3.*
 
-- **RAG:** 2 kanun (657 Devlet Memurları, 6698 KVKK), üç parçalama (chunking) stratejisi (madde bazlı / structural (her kanun maddesi bir parça), sabit boyut / fixed-size, anlamsal / semantic), dense (bge-m3) + BM25 + RRF hibrit arama (hybrid search), cross-encoder reranker, her iddiaya `[K1]` atıfı (citation) ve kodla atıf doğrulama, kanıt yoksa "bilmiyorum" (refusal).
+- **RAG:** 2 kanun (657 Devlet Memurları, 6698 KVKK), üç parçalama (chunking) stratejisi (madde bazlı / structural (her kanun maddesi bir parça), sabit boyut / fixed-size, anlamsal / semantic), iki embedding modeli (bge-m3 ve TÜBİTAK BİLGEM'in Türkçe modeli [Bilge-embedding-1B](https://huggingface.co/BILGEM-AI/Bilge-embedding-1B)), dense + BM25 + RRF hibrit arama (hybrid search), cross-encoder reranker, her iddiaya `[K1]` atıfı (citation) ve kodla atıf doğrulama, kanıt yoksa "bilmiyorum" (refusal).
 - **Eval:** 100 soruluk golden set, gerçek soru-cevap kaynaklarından (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, Akdeniz Üniversitesi 657 eğitim soruları, memurlar.net izin rehberi), cevaplar kanun metnine göre kontrol edildi ([eval/README.md](eval/README.md)); arama / retrieval (Recall@k, MRR), cevap üretimi / generation (ret, atıf hatası) ve LLM hakem (LLM-as-a-judge: answer correctness, faithfulness, citation precision) ölçümü; hakem insanla (human evaluation) ve ikinci bir hakemle (second judge) denetleniyor; CI'da arama regresyon kapısı (regression gate).
 - **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
@@ -21,7 +21,8 @@ Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama
 
 | Ne ölçüldü | Sonuç |
 |---|---|
-| Arama, doğru madde ilk 5'te (Recall@5) | dense 0.925 → reranker ile **0.985**; Türkçe embedding (Bilge-1B) reranker'sız **0.980** |
+| Arama, doğru madde ilk 5'te (Recall@5) | dense 0.925 → reranker ile **0.985** |
+| Türkçe embedding: Bilge-embedding-1B (TÜBİTAK BİLGEM) / bge-m3, aynı parçalarla | Bilge reranker'sız R@5 **0.980** (bge-m3 0.925; KVKK sorularında 0.90 → 0.98); R@1'de dört arama yönteminin dördünde de önde (dense 0.78 → **0.82**); reranker eklenince fark kapanıyor |
 | Hibrit arama (BM25 + dense) | dense'i **geçmedi** (0.915) |
 | Cevap doğruluğu / answer correctness (LLM hakem / ikinci hakem) | **0.61 / 0.69**; cevap verilen sorularda 0.66 / 0.74 |
 | Faithfulness / citation precision (LLM hakem) | **0.93 / 0.83**: iddiaların %93'ü bağlamda var, atıfların %83'ü gösterdiği maddece destekleniyor |
