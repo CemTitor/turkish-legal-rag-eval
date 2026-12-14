@@ -8,6 +8,10 @@
 - **Eval:** 100 soruluk golden set, gerçek soru-cevap kaynaklarından (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, Akdeniz Üniversitesi 657 eğitim soruları, memurlar.net izin rehberi), cevaplar kanun metnine göre kontrol edildi ([eval/README.md](eval/README.md)); arama / retrieval (Recall@k, MRR), cevap üretimi / generation (ret, atıf hatası) ve LLM hakem (LLM-as-a-judge: answer correctness, faithfulness, citation precision) ölçümü; hakem insanla (human evaluation) ve ikinci bir hakemle (second judge) denetleniyor; CI'da arama regresyon kapısı (regression gate).
 - **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
+![Arayüz tanıtımı: aynı soru Search, Ask ve Agent sekmelerinde; ardından Comparison ve Question set](docs/demo.gif)
+
+*Arayüz tanıtımı (~1,5 dk; model beklemeleri 6x hızlı, ekranda ⏩): aynı KVKK sorusu önce Search'te (yalnızca arama), sonra Ask'te (arama + LLM, kaynaklı cevap); Agent'ta eval setinden iki soru (tek araç, SQL + madde metni); sonra Comparison ve Question set. Net sürüm: [docs/demo.mp4](docs/demo.mp4). Yeniden üretmek: `scripts/demo_video.py`.*
+
 Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama, reranker, embedding modeli, prompt sürümü) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
 
 **Öne çıkanlar (highlights, 100 soru):**
@@ -263,6 +267,6 @@ npm test && npm run typecheck
 | `ui/` | Streamlit arayüzü; arayüz dili EN / TR (sağ üstteki seçici), sorular, cevaplar ve madde metinleri Türkçe kalır. Parça dosyaları yoksa (Streamlit Community Cloud) demo modu: yalnızca kayıtlı sonuç sekmeleri çalışır; bağımlılıklar `ui/requirements.txt` |
 | `mcp/` | TypeScript MCP sunucusu, agent, testler |
 | `Dockerfile`, `docker-compose.yml` | API, seed ve arayüz imajı; Qdrant + seed + API + arayüz |
-| `docs/` | README görselleri (arayüz ekran görüntüleri) |
+| `docs/` | README görselleri ve tanıtım videosu (`scripts/screenshots.py`, `scripts/demo_video.py` ile üretilir) |
 | `tests/` | Python birim testleri (Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |

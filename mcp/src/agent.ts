@@ -71,7 +71,9 @@ export async function ollamaChat(messages: Message[], tools: OllamaTool[]): Prom
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL, messages, tools, stream: false,
-      options: { temperature: 0, seed: 42, num_ctx: 12288 },
+      // num_predict: model tekrar döngüsüne girerse (kv31 sorusunda görüldü) 300 sn zaman aşımına kadar üretmesin;
+      // eval'deki en uzun cevap ~2900 karakter (~1000 token)
+      options: { temperature: 0, seed: 42, num_ctx: 12288, num_predict: 1536 },
     }),
     signal: AbortSignal.timeout(300_000),
   });
