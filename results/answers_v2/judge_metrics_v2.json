@@ -136,6 +136,25 @@
       "unsupported_citations": 2
     }
   },
+  "failure_split": {
+    "incorrect": {
+      "retrieval": 1,
+      "generation": 14
+    },
+    "partial": {
+      "retrieval": 2,
+      "generation": 30
+    },
+    "refused": {
+      "retrieval": 4,
+      "generation": 9
+    },
+    "total": {
+      "retrieval": 7,
+      "generation": 53
+    },
+    "generation_share": 0.883
+  },
   "second_judge_agreement": {
     "reviewer": "Claude Opus 5.5",
     "n": 87,

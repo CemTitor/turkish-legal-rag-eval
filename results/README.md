@@ -153,6 +153,19 @@ Rapor: `results/answers_v2/judge_rapor_v2.md` (her incorrect/partial cevap gerek
 - **v1'in zaafları:** dm02 ve dm18'de cevap yalnızca `[1]` (hakem dm18'e yine de correct dedi: hakem hatası); kv20 ve kv32'de cevabın bir kısmı Çince. Kod kontrolü bunları yakalamıyor: `[1]` geçerli bir atıf sayılıyor, dil kontrolü yok.
 - İki sürümün ikisi de cevap verdiğinde (Qwen hakem) etiket 61/86 soruda aynı; geri kalan değişimler iki yöne de (ör. 5 soruda v1 correct, v2 incorrect; 3 soruda tersi): 7B modelin aynı bağlamla farklı cevap üretmesi.
 
+**Hata nerede: arama mı, üretim mi?** Correct olmayan her cevapta beklenen madde, modelin gördüğü ilk 5 parçada var mıydı? Varsa hata üretimde, yoksa aramada (raporlarda "Hata nerede" bölümü, `failure_split`).
+
+| Cevap prompt'u | Karar | Arama (madde bağlamda yok) | Üretim (madde bağlamda) |
+|---|---|---|---|
+| v1 | incorrect / partial / ret | 2 / 2 / 3 | 12 / 33 / 4 |
+| v1 | **toplam** | 7 | **49 (0.875)** |
+| v2 | incorrect / partial / ret | 1 / 2 / 4 | 14 / 30 / 9 |
+| v2 | **toplam** | 7 | **53 (0.883)** |
+
+- **Darboğaz model, arama değil:** correct olmayan cevapların ~%88'inde doğru madde bağlamdaydı. Arama tarafında bu cevaplar dense ile (R@5 0.925) üretildi; reranker'la R@5 0.985'e çıkıyor, ama bu en fazla 7 soruyu kurtarabilir.
+- **İkinci hakemle de aynı:** Claude etiketleriyle v1'de incorrect + partial 32 cevabın 28'inde, retlerle birlikte 39'un 32'sinde (0.82) madde bağlamdaydı.
+- **Prompt v2 üretim hatasını azaltmıyor (49 → 53):** artan retler çoğunlukla doğru madde bağlamdayken geliyor (ret: üretim 4 → 9, arama 3 → 4).
+
 
 ## 4. Agent
 

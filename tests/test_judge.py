@@ -4,7 +4,7 @@ import json
 import app.api as api
 from app.judge import citation_issues, judge, parse_verdict
 from app.metric_keys import normalize, normalize_row
-from scripts.run_judge import compare, files, hand_check_sample, human_agreement, judged_row, second_judge, summarize
+from scripts.run_judge import compare, failure_split, files, hand_check_sample, human_agreement, judged_row, second_judge, summarize
 from tests.test_api import client, fake_ask  # noqa: F401  (fixture)
 
 
@@ -180,3 +180,17 @@ def test_second_judge_matrix_and_vs_human():
     assert s["matrix"] == {("partial", "correct"): 1, ("partial", "partial"): 1, ("incorrect", "incorrect"): 1}
     assert (s["vs_human"]["correctness_agree"], s["vs_human"]["relevance_agree"]) == (1, 2)
     assert s["reviewer"] == "m"
+
+
+def test_failure_split_separates_retrieval_from_generation():
+    rows = [{"id": "a", "verdict": "incorrect"}, {"id": "b", "verdict": "incorrect"},
+            {"id": "c", "verdict": "refused"}, {"id": "d", "verdict": "correct"},
+            {"id": "e", "verdict": "unknown"}, {"id": "f", "verdict": "partial"}]
+    answers = [{"id": "a", "expected_in_context": True}, {"id": "b", "expected_in_context": False},
+               {"id": "c", "expected_in_context": True}, {"id": "d", "expected_in_context": True},
+               {"id": "e", "expected_in_context": True}, {"id": "f", "expected_in_context": None}]
+    s = failure_split(rows, answers)
+    assert s["incorrect"] == {"retrieval": 1, "generation": 1}
+    assert s["refused"] == {"retrieval": 0, "generation": 1}
+    assert s["partial"] == {"retrieval": 0, "generation": 0}  # beklenen maddesi yok: sayılmaz
+    assert s["total"] == {"retrieval": 1, "generation": 2} and s["generation_share"] == 0.667

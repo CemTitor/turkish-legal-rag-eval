@@ -25,6 +25,17 @@
 - **Citation precision:** `[K]` etiketli iddiaların, etiketin gösterdiği madde tarafından gerçekten desteklenen oranı (tüm atıflı iddialar tek havuzda).
 - Hakem de bir model; kararları aşağıdaki örnekle elle kontrol edilir.
 
+## Hata nerede: arama mı, üretim mi?
+
+Correct olmayan cevaplar, beklenen madde modelin gördüğü bağlamda (ilk 5 parça) var mıydı diye ayrıldı. Varsa hata üretimde (model doğru maddeyi gördü), yoksa aramada.
+
+| Karar | Arama (madde bağlamda yok) | Üretim (madde bağlamda) |
+|---|---|---|
+| incorrect | 2 | 12 |
+| partial | 2 | 33 |
+| refused | 3 | 4 |
+| **toplam** | 7 | 49 (0.88) |
+
 ## İkinci hakem (Claude Opus 5.5)
 
 Reddedilmeyen 93 cevabın hepsi ikinci bir model tarafından aynı kurallarla (prompt v2'nin tanımları) tek tek okunarak etiketlendi. Hakemle correctness'te **68/93** (0.73), relevance'ta **86/93** uyum. Etiketler: `claude_labels.jsonl`.

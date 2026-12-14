@@ -85,6 +85,22 @@ def summarize(rows: list[dict], key: str) -> dict:
     return out
 
 
+def failure_split(rows: list[dict], answers: list[dict]) -> dict:
+    """Correct olmayan cevaplar: hata aramada mı (beklenen madde bağlamda yok) üretimde mi (bağlamda var)?
+
+    Hakemin etiket veremediği (unknown/error) ve beklenen maddesi olmayan sorular sayılmaz."""
+    in_ctx = {a["id"]: a.get("expected_in_context") for a in answers}
+    out = {lab: {"retrieval": 0, "generation": 0} for lab in ("incorrect", "partial", "refused")}
+    for r in rows:
+        ctx = in_ctx.get(r["id"])
+        if r["verdict"] in out and ctx is not None:
+            out[r["verdict"]]["generation" if ctx else "retrieval"] += 1
+    gen = sum(v["generation"] for v in out.values())
+    ret = sum(v["retrieval"] for v in out.values())
+    return {**out, "total": {"retrieval": ret, "generation": gen},
+            "generation_share": round(gen / (gen + ret), 3) if gen + ret else None}
+
+
 # ---------- çıktı ----------
 
 def _fmt(x) -> str:
@@ -165,7 +181,7 @@ def second_judge(rows: list[dict], labels: list[dict], human_labels: list[dict] 
 
 def report(meta: dict, rows: list[dict], by_cat: dict, by_origin: dict,
            prev: list[dict] | None = None, exclude: set[str] = frozenset(),
-           human: dict | None = None, second: dict | None = None) -> str:
+           human: dict | None = None, second: dict | None = None, split: dict | None = None) -> str:
     L = [f"# Hakem raporu: {meta['answers']}", "",
          f"- **Tarih:** {meta['date']}  |  **Hakem:** `{meta['judge_model']}` (prompt `{meta['judge_prompt']}`)  |  "
          f"**Cevap modeli:** `{meta['answer_model']}` (prompt `{meta['answer_prompt']}`, `{meta['retriever']}`)",
@@ -190,6 +206,15 @@ def report(meta: dict, rows: list[dict], by_cat: dict, by_origin: dict,
           "- **Citation precision:** `[K]` etiketli iddiaların, etiketin gösterdiği madde tarafından gerçekten "
           "desteklenen oranı (tüm atıflı iddialar tek havuzda).",
           "- Hakem de bir model; kararları aşağıdaki örnekle elle kontrol edilir.", ""]
+    if split:
+        t = split["total"]
+        L += ["## Hata nerede: arama mı, üretim mi?", "",
+              "Correct olmayan cevaplar, beklenen madde modelin gördüğü bağlamda (ilk 5 parça) var mıydı diye "
+              "ayrıldı. Varsa hata üretimde (model doğru maddeyi gördü), yoksa aramada.", "",
+              "| Karar | Arama (madde bağlamda yok) | Üretim (madde bağlamda) |", "|---|---|---|"]
+        for lab in ("incorrect", "partial", "refused"):
+            L.append(f"| {lab} | {split[lab]['retrieval']} | {split[lab]['generation']} |")
+        L += [f"| **toplam** | {t['retrieval']} | {t['generation']} ({_fmt(split['generation_share'])}) |", ""]
     if prev:
         matrix, changed = compare(prev, rows)
         labs = ["correct", "partial", "incorrect", "unknown", "refused", "error"]
@@ -354,7 +379,12 @@ def write_outputs(run: Path, version: str, meta: dict | None = None) -> None:
     if (run / "claude_labels.jsonl").exists():
         hl = _read_jsonl(run / "human_labels.jsonl") if (run / "human_labels.jsonl").exists() else None
         second = second_judge(rows, _read_jsonl(run / "claude_labels.jsonl"), hl)
+    split = None
+    if (run / "answers.jsonl").exists():
+        split = failure_split(rows, _read_jsonl(run / "answers.jsonl"))
     out = {"meta": meta, "summary": by_cat, "by_origin": by_origin}
+    if split:
+        out["failure_split"] = split
     if human:
         out["human_agreement"] = {k: v for k, v in human.items() if k != "items"}
     if second:
@@ -365,7 +395,8 @@ def write_outputs(run: Path, version: str, meta: dict | None = None) -> None:
             "matrix": {f"{a}->{b}": n for (a, b), n in second["matrix"].items()},
             "vs_human": {k: v for k, v in second["vs_human"].items() if k != "items"} if second["vs_human"] else None}
     (run / jm).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    (run / jr).write_text(report(meta, rows, by_cat, by_origin, prev, exclude, human, second), encoding="utf-8")
+    (run / jr).write_text(report(meta, rows, by_cat, by_origin, prev, exclude, human, second, split),
+                            encoding="utf-8")
     print(f"-> {run}/{jr}")
 
 

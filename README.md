@@ -3,7 +3,7 @@
 **Türk mevzuatı üzerinde hibrit aramalı, kaynak gösteren RAG asistanı ve onu ölçen eval altyapısı.**
 
 - **RAG:** 2 kanun (657 Devlet Memurları, 6698 KVKK), üç parçalama stratejisi (madde, sabit boyut, anlamsal), dense (bge-m3) + BM25 + RRF hibrit arama, cross-encoder reranker, her iddiaya `[K1]` atıfı ve kodla citation doğrulama, kanıt yoksa "bilmiyorum".
-- **Eval:** 100 soruluk dış kaynaklı golden set; arama (Recall@k, MRR), cevap (ret, citation) ve LLM hakem (doğruluk, faithfulness, citation precision) ölçümü; hakem insanla ve ikinci bir hakemle denetleniyor; CI'da retrieval regresyon kapısı.
+- **Eval:** 100 soruluk golden set, gerçek soru-cevap kaynaklarından (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, Akdeniz Üniversitesi 657 eğitim soruları, memurlar.net izin rehberi), cevaplar kanun metnine göre kontrol edildi ([eval/README.md](eval/README.md)); arama (Recall@k, MRR), cevap (ret, citation) ve LLM hakem (doğruluk, faithfulness, citation precision) ölçümü; hakem insanla ve ikinci bir hakemle denetleniyor; CI'da retrieval regresyon kapısı.
 - **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
 Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama, reranker, embedding modeli, prompt sürümü) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
@@ -15,9 +15,15 @@ Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama
 | Arama, doğru madde ilk 5'te (Recall@5) | dense 0.925 → reranker ile **0.985**; Türkçe embedding (Bilge-1B) reranker'sız **0.980** |
 | Hibrit arama (BM25 + dense) | dense'i **geçmedi** (0.915) |
 | Cevap doğruluğu (LLM hakem / ikinci hakem) | **0.61 / 0.69**; cevap verilen sorularda 0.66 / 0.74 |
+| Faithfulness / citation precision (LLM hakem) | **0.93 / 0.83**: iddiaların %93'ü bağlamda var, atıfların %83'ü gösterdiği maddece destekleniyor |
+| Hata nerede: arama mı, üretim mi | Doğru olmayan cevapların **%88'inde doğru madde bağlamdaydı**: darboğaz arama değil, 7B model |
 | Kodla yakalanamayan yanlış | 15 yanlış cevabın 9'u kod kontrolünden temiz geçiyor; hakem yakalıyor |
 | Agent, doğru araç + tam bilgi | **8 / 8** (agent-v2), 7 / 8 (agent-v1) |
 | CI kapısı | Recall@10 1 sorudan fazla düşerse PR kırmızı |
+
+![Arayüz: soru, kaynak etiketli cevap, kod doğrulaması ve modele verilen 5 madde](docs/soru_sor.png)
+
+*Streamlit arayüzü: cevap `[1]` ile 657 MADDE 27'ye atıf yapıyor, kod doğrulaması temiz, beklenen madde bağlamda ilk sırada.*
 
 ## Sonuçlar
 
@@ -34,7 +40,7 @@ Recall@5 / MRR. LLM bağlamda ilk 5 parçayı gördüğü için en önemli sayı
 | Anlamsal (535) | 0.945 / 0.850 | 0.825 / 0.697 | 0.915 / 0.816 | 0.970 / 0.913 | 0.965 / 0.919 |
 
 - **Reranker en büyük kazanç:** üç stratejide de R@5 0.97-0.985'e, R@1 0.78'den 0.83-0.88'e çıkıyor.
-- **Hibrit dense'i geçmedi:** üç stratejide de BM25 eklemek dense'ten kötü. Bu veride kelime eşleşmesi anlamsal aramaya bir şey katmıyor.
+- **Hibrit dense'i geçmedi:** üç stratejide de BM25 eklemek dense'ten kötü. Sorular günlük dilde, kanun resmi dilde: "Kamu kurumları KVKK'yı ihlal ederse ne olur?" sorusunun cevabı 18. maddede "eylemlerin kamu kurum ve kuruluşları ... bünyesinde işlenmesi hâlinde ... disiplin hükümlerine göre işlem yapılır" diye geçiyor. Dense bu maddeyi 1. sırada buluyor, BM25 ilk 10'da bulamıyor, hibrit 3. sıraya düşürüyor. BM25 tek başına R@5 0.795'te kaldığı için RRF iyi sıralamayı zayıf listeyle eşit ağırlıkta karıştırıp bozuyor. Hibrit, ürün kodu, hata kodu gibi birebir terimlerin belirleyici olduğu teknik belgelerde kazanır; bu veride sorudaki kelime çoğu zaman metinde yok.
 - **Sabit boyut biraz önde, ama kural yüzünden:** bir sabit parça birden çok maddeyi kapsayabiliyor ve kapsadığı her madde isabet sayılıyor. İlk 5 sırada sabit parça 6.0, anlamsal 7.0, madde 4.3 madde kapsıyor. Yalnızca parçanın ilk maddesi sayılırsa dense R@5: madde 0.925, sabit 0.755, anlamsal 0.765. **Karar:** varsayılan madde + dense (kesin "MADDE X" atıfı yalnızca onunla mümkün); reranker seçenek olarak açık.
 
 ### 1b. Embedding modeli: bge-m3 / Bilge-embedding-1B
@@ -82,6 +88,20 @@ Prompt v2 ile 100 sorunun 40'ı correct, 32'si partial, 15'i incorrect, 13'ü re
 - **Kod kontrolünün kaçırdığını hakem yakalıyor:** 15 incorrect cevabın 9'u kod kontrolünden hiçbir hata, uyarı ya da çelişki işareti almadan geçiyor: atıf geçerli, içerik yanlış. Örnek: "Memur tüketim kooperatifinin yönetim kurulunda görev alabilir mi?" sorusuna cevap "alamaz" diyor, doğrusu "alabilir" (yasağın istisnası).
 - **Hakemi denetlemek:** 87 cevabın hepsi ikinci bir hakemle yeniden etiketlendi. İki hakem 66/87 kararda aynı. Hakemin incorrect dediği 15 cevabın 12'sinde ikinci hakem de incorrect diyor. Ayrışma partial'da toplanıyor: hakemin partial dediği 32 cevabın 15'ini ikinci hakem correct buluyor (sorulmayan ikincil bir ayrıntı eksik diye partial). Hakem skoru biraz katı; yanlış cevabı yakalamada güvenilir.
 - **Zayıf köken:** memurlar.net izin soruları (10 soru) v2 ile 0.25, bunların 5'i ret; v1 ile 0.45 (3 ret).
+
+### 3b. Hata nerede: arama mı, üretim mi?
+
+Doğru olmayan her cevapta beklenen madde, modelin gördüğü ilk 5 parçada var mıydı? Varsa hata üretimde, yoksa aramada.
+
+| Prompt v1 cevapları | Arama hatası (madde bağlamda yok) | Üretim hatası (madde bağlamda) |
+|---|---|---|
+| Incorrect | 2 | 12 |
+| Partial | 2 | 33 |
+| Ret | 3 | 4 |
+| **Toplam** | 7 | **49 (%88)** |
+
+- **Darboğaz model:** arama iyileştirmesi (reranker R@5 0.925 → 0.985) en fazla 7 cevabı düzeltebilir; kalan 49'u model doğru maddeyi görüp yanlış ya da eksik cevapladı. Bir sonraki adım arama değil, daha güçlü bir cevap modeli.
+- **İkinci hakemle de aynı sonuç** (%82), prompt v2 ile de (%88). Ayrıntı ve v2 tablosu: [results/README.md](results/README.md#3-cevap-doğruluğu-llm-hakem).
 
 ### 4. Agent (MCP üzerinden araç seçimi)
 
@@ -219,5 +239,6 @@ npm test && npm run typecheck
 | `ui/` | Streamlit arayüzü |
 | `mcp/` | TypeScript MCP sunucusu, agent, testler |
 | `Dockerfile`, `docker-compose.yml` | API, seed ve arayüz imajı; Qdrant + seed + API + arayüz |
+| `docs/` | README görseli |
 | `tests/` | Python birim testleri (Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |
