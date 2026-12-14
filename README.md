@@ -10,12 +10,7 @@
 - **Eval:** 100 soruluk golden set, gerçek soru-cevap kaynaklarından (KVKK Kurumu'nun *100 Soruda KVKK* kitapçığı, Akdeniz Üniversitesi 657 eğitim soruları, memurlar.net izin rehberi), cevaplar kanun metnine göre kontrol edildi ([eval/README.md](eval/README.md)); arama / retrieval (Recall@k, MRR), cevap üretimi / generation (ret, atıf hatası) ve LLM hakem (LLM-as-a-judge: answer correctness, faithfulness, citation precision) ölçümü; hakem insanla (human evaluation) ve ikinci bir hakemle (second judge) denetleniyor; CI'da arama regresyon kapısı (regression gate).
 - **Servis:** FastAPI (`/ask`, `/search`, `/metrics`), TypeScript MCP sunucusu + agent, salt-okunur SQL aracı, Streamlit arayüzü. Her şey yerelde (Ollama, Qdrant).
 
-![Arayüz tanıtımı: aynı soru Search, Ask ve Agent sekmelerinde; ardından Comparison ve Question set](docs/demo.gif)
-
 https://github.com/user-attachments/assets/32e819df-51cc-40b0-84cb-632e297ccf6c
-
-
-*Arayüz tanıtımı (~1,5 dk; model beklemeleri 6x hızlı, ekranda ⏩): aynı KVKK sorusu önce Search'te (yalnızca arama), sonra Ask'te (arama + LLM, kaynaklı cevap); Agent'ta eval setinden iki soru (tek araç, SQL + madde metni); sonra Comparison ve Question set. Net sürüm: [docs/demo.mp4](docs/demo.mp4). Yeniden üretmek: `scripts/demo_video.py`.*
 
 Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama, reranker, embedding modeli, prompt sürümü) arama ve cevap kalitesine **ne kadar** katkı yaptığını aynı soru setiyle ölçmek.
 
@@ -35,7 +30,7 @@ Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama
 
 ![Ask sekmesi: soru, kaynak etiketli cevap, kod doğrulaması ve modele verilen 5 madde](docs/ask_answer.png)
 
-*Streamlit arayüzü (EN; sorular, cevaplar ve kanun metni Türkçe): "Veri sorumlusuna başvurmadan doğrudan Kurula şikâyette bulunulabilir mi?" sorusuna cevap `[K2]` ile beklenen maddeye (6698 MADDE 14) atıf yapıyor, kod doğrulaması temiz; altta cevabın hangi parçalama, embedding, koleksiyon, arama yöntemi ve prompt ile üretildiği. Burada prompt v2 seçili: varsayılan v1 bu soruya yanlışlıkla "Evet" diyor (iki hakem de incorrect).*
+*Prompt v2 ile cevap; varsayılan v1 bu soruyu yanlış cevaplıyor.*
 
 ## Sonuçlar (results)
 
@@ -57,18 +52,16 @@ Recall@5 / MRR. LLM bağlamda (context) ilk 5 parçayı gördüğü için en ön
 
 ![Comparison sekmesi, Chunking görünümü: parçalama × arama yöntemi, Recall@5; en iyi hücre ★](docs/compare_chunking_r5.png)
 
-*Arayüzün Comparison sekmesi: aynı tablo; bir eksen değişirken diğerleri sabit (arama yöntemi, parçalama ya da embedding modeli). Yukarıda Chunking görünümü, R@5; aşağıda Retrieval method görünümü (madde + bge-m3 sabit, dört metrik).*
-
 ![Comparison sekmesi, Retrieval method görünümü: madde + bge-m3 ile beş arama yöntemi, R@1 / R@5 / R@10 / MRR](docs/compare_method.png)
 
 ### 1b. Embedding modeli: bge-m3 / Bilge-embedding-1B
 
-Aynı madde bazlı parçalar (643, `mevzuat_clean` ile aynı parçalama), yalnızca embedding modeli değişiyor. [Bilge-embedding-1B](https://huggingface.co/BILGEM-AI/Bilge-embedding-1B) TÜBİTAK BİLGEM'in Türkçe modeli (1.3B parametre, 2048 boyut); soruyu bir talimat önekiyle (instruction prefix), maddeyi düz metin olarak kodluyor.
+Aynı madde bazlı parçalar, yalnızca embedding modeli değişiyor. [Bilge-embedding-1B](https://huggingface.co/BILGEM-AI/Bilge-embedding-1B) TÜBİTAK BİLGEM'in Türkçe modeli (1.3B parametre).
 
 | Embedding | Dense R@1 | Dense R@5 | Dense MRR | Dense + reranker R@5 / MRR | 100 soru (dense) |
 |---|---|---|---|---|---|
-| bge-m3 (Ollama) | 0.780 | 0.925 | 0.863 | **0.985** / 0.902 | 7.6 sn |
-| Bilge-embedding-1B (MPS) | **0.820** | **0.980** | **0.899** | 0.975 / **0.905** | 12.8 sn |
+| bge-m3 | 0.780 | 0.925 | 0.863 | **0.985** / 0.902 | 7.6 sn |
+| Bilge-embedding-1B | **0.820** | **0.980** | **0.899** | 0.975 / **0.905** | 12.8 sn |
 
 - **Bilge tek başına reranker'a yaklaşıyor:** dense R@5 0.925 → 0.980; bge-m3 + reranker 0.985, ama soru başına ~2 sn yerine ~0.13 sn.
 - **Kazanç KVKK sorularında:** KVKK R@5 0.90 → 0.98; bge-m3'ün kaçırdığı "Kurul kaç üyeden oluşur" (sıra 11 → 1) ve "Kurumun gelirleri" (18 → 1) ilk sıraya çıkıyor. 657 sorularında fark yok (0.973).
@@ -105,11 +98,10 @@ Hakem `qwen2.5:14b-instruct` (prompt `judge/v2`), cevaplar madde + dense ile.
 | İkinci hakem (Claude Opus 5.5), prompt v2 cevapları | 0.64 | 0.74 | – | – | – |
 | İkinci hakem (Claude Opus 5.5), prompt v1 cevapları | 0.69 | 0.74 | – | – | – |
 
-Prompt v2 ile 100 sorunun 40'ı correct, 32'si partial, 15'i incorrect, 13'ü ret; v1 ile 43 / 35 / 14 / 7 (dm02'de v1 yalnızca `[1]` yazdı, hakem etiket veremedi; skor 99 soru üzerinden). Aşağıdaki notlar v2 cevapları üzerine.
+Prompt v2 ile 100 sorunun 40'ı correct, 32'si partial, 15'i incorrect, 13'ü ret; v1 ile 43 / 35 / 14 / 7. Aşağıdaki notlar v2 cevapları üzerine.
 
 - **Kod kontrolünün (rule-based check) kaçırdığını hakem yakalıyor:** 15 incorrect cevabın 9'u kod kontrolünden hiçbir hata, uyarı ya da çelişki işareti almadan geçiyor: atıf geçerli, içerik yanlış. Örnek: "Memur tüketim kooperatifinin yönetim kurulunda görev alabilir mi?" sorusuna cevap "alamaz" diyor, doğrusu "alabilir" (yasağın istisnası).
 - **Hakemi denetlemek (judge validation):** 87 cevabın hepsi ikinci bir hakemle yeniden etiketlendi. İki hakem 66/87 kararda aynı. Hakemin incorrect dediği 15 cevabın 12'sinde ikinci hakem de incorrect diyor. Ayrışma partial'da toplanıyor: hakemin partial dediği 32 cevabın 15'ini ikinci hakem correct buluyor (sorulmayan ikincil bir ayrıntı eksik diye partial). Hakem skoru biraz katı; yanlış cevabı yakalamada güvenilir.
-- **Zayıf köken:** memurlar.net izin soruları (10 soru) v2 ile 0.25, bunların 5'i ret; v1 ile 0.45 (3 ret).
 
 ### 3b. Hata nerede: arama mı, üretim mi? (retrieval vs generation failure)
 
@@ -134,7 +126,7 @@ Doğru olmayan her cevapta beklenen madde, modelin gördüğü ilk 5 parçada va
 | agent-v1: araç listesi + genel kurallar | 7 / 8 | 7 / 8 | 7 / 8 |
 | agent-v2: soruyu parçala, sayı/tarihi yalnızca araçtan al, hatada aynı aracı düzelt | **8 / 8** | **8 / 8** | **8 / 8** |
 
-v1'in kaçırdığı a03 ("KVKK hangi yıl kabul edildi ve 11. maddeye göre haklar nelerdir?"): SQL'i hiç çağırmadan tek aramayla cevapladı, kabul yılı eksik kaldı. Uyarı: a04'te iki sürüm de doğru kanunu tarih yerine kanun numarasının metin sıralamasıyla buldu; kod cevaptaki bilgiyi kontrol ediyor, akıl yürütmeyi değil (ayrıntı results/README).
+v1 bir soruda SQL aracını çağırmadan cevapladı, kabul yılı eksik kaldı.
 
 ### CI regresyon kapısı (regression gate)
 
@@ -270,9 +262,9 @@ npm test && npm run typecheck
 | `eval/` | `golden.jsonl` (100 soru), `agent.jsonl` (8 agent sorusu), `ci_baseline.json` |
 | `results/` | Her çalıştırmanın raporu; özet tablolar [results/README.md](results/README.md) |
 | `prompts/` | Sürümlenmiş prompt'lar: cevap `answer/v1-v3.yaml`, hakem `judge/v2.yaml` |
-| `ui/` | Streamlit arayüzü; arayüz dili EN / TR (sağ üstteki seçici), sorular, cevaplar ve madde metinleri Türkçe kalır. Parça dosyaları yoksa (Streamlit Community Cloud) demo modu: yalnızca kayıtlı sonuç sekmeleri çalışır; bağımlılıklar `ui/requirements.txt` |
+| `ui/` | Streamlit arayüzü (EN / TR) |
 | `mcp/` | TypeScript MCP sunucusu, agent, testler |
 | `Dockerfile`, `docker-compose.yml` | API, seed ve arayüz imajı; Qdrant + seed + API + arayüz |
-| `docs/` | README görselleri ve tanıtım videosu (`scripts/screenshots.py`, `scripts/demo_video.py` ile üretilir) |
+| `docs/` | README görselleri |
 | `tests/` | Python birim testleri (Ollama ve Qdrant gerektirmez) |
 | [SOZLUK.md](SOZLUK.md) | Kavramlar sözlüğü |
