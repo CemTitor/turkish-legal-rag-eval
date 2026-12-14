@@ -1,0 +1,7 @@
+# Streamlit Community Cloud (demo modu): yalnızca kayıtlı sonuçları okuyan sekmelerin bağımlılıkları.
+# Cloud, giriş dosyasının (ui/app.py) klasöründeki bu dosyayı kökteki pyproject.toml'a tercih eder.
+# Yerel kurulum için: uv sync --group ui
+streamlit>=1.50
+pandas>=2.2
+pydantic-settings>=2.6
+httpx>=0.27

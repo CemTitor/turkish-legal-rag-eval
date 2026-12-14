@@ -141,6 +141,14 @@ Her PR'da korpus sıfırdan indekslenip 100 soru dense aramayla koşuluyor; Reca
 
 LLM karşılaştırması (Qwen / Llama), nDCG, güven puanı (abstention), parçalamanın cevap tarafı, Kubernetes ve belge yükleme API'si; gerekçeleri [PLAN.md](PLAN.md#kesilenler-).
 
+## Sonuç (conclusion)
+
+- **Arama çözülmüş durumda, darboğaz üretim:** reranker ile Recall@5 0.985: beklenen maddeler neredeyse her soruda modelin gördüğü ilk 5 parçada. Doğru olmayan cevapların %88'inde model doğru maddeyi gördü ve yine de yanlış ya da eksik cevapladı. Arama tarafında kazanılacak en fazla 7 cevap var.
+- **Tekniklerin değeri veriye bağlı:** hibrit arama genel bir iyileştirme değil; günlük dille sorulan, resmi dille yazılmış metinde dense'in gerisinde kaldı. Türkçe embedding modeli (Bilge) R@1'i yükseltti, ama reranker eklenince fark kapandı.
+- **Kod kontrolü yetmez, hakem de denetlenmeli:** atıf biçimi doğru, içeriği yanlış cevapları yalnızca LLM hakem yakaladı; hakemin kendisi ikinci bir hakemle karşılaştırıldı (66/87 aynı karar, yanlışı yakalamada tutarlı).
+- **7B modelde prompt mühendisliği sınırlı:** her yeni kural (v2, v3) bir hatayı azaltıp başka bir hatayı artırdı; en sade prompt (v1) iki hakemde de önde.
+- **Sıradaki adım:** daha güçlü bir cevap modeli (14B+ ya da API modeli) aynı eval setiyle ölçülmeli; arama, değerlendirme ve CI kapısı bunun için hazır.
+
 ## Mimari (architecture)
 
 ```
@@ -252,7 +260,7 @@ npm test && npm run typecheck
 | `eval/` | `golden.jsonl` (100 soru), `agent.jsonl` (8 agent sorusu), `ci_baseline.json` |
 | `results/` | Her çalıştırmanın raporu; özet tablolar [results/README.md](results/README.md) |
 | `prompts/` | Sürümlenmiş prompt'lar: cevap `answer/v1-v3.yaml`, hakem `judge/v2.yaml` |
-| `ui/` | Streamlit arayüzü; arayüz dili EN / TR (sağ üstteki seçici), sorular, cevaplar ve madde metinleri Türkçe kalır |
+| `ui/` | Streamlit arayüzü; arayüz dili EN / TR (sağ üstteki seçici), sorular, cevaplar ve madde metinleri Türkçe kalır. Parça dosyaları yoksa (Streamlit Community Cloud) demo modu: yalnızca kayıtlı sonuç sekmeleri çalışır; bağımlılıklar `ui/requirements.txt` |
 | `mcp/` | TypeScript MCP sunucusu, agent, testler |
 | `Dockerfile`, `docker-compose.yml` | API, seed ve arayüz imajı; Qdrant + seed + API + arayüz |
 | `docs/` | README görselleri (arayüz ekran görüntüleri) |

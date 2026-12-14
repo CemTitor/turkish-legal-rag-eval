@@ -7,6 +7,10 @@ Sekmeler: Agent, Soru sor, Arama, Eval sonuçları, Karşılaştırma, Soru seti
 Veriyi results/ ve eval/ altındaki dosyalardan okur; yeni mantık içermez, scripts/ ile aynı
 fonksiyonları kullanır.
 
+Demo modu (Streamlit Community Cloud): parça dosyaları (data/chunks*.jsonl, git'te yok) bulunmazsa
+ya da DEMO_MODE=1 ise canlı sekmeler (Agent, Soru sor, Arama) yalnızca kurulum notu gösterir;
+kayıtlı sonuçları okuyan sekmeler (Karşılaştırma, Eval sonuçları, Soru seti) öne alınır.
+
 Arayüz dili EN/TR (başlığın yanındaki seçici). Yalnızca arayüz metni çevrilir; sorular, cevaplar,
 madde metinleri ve veri kimlikleri (kategori, köken, çalıştırma adı) olduğu gibi kalır.
 """
@@ -28,6 +32,9 @@ sys.path.insert(0, str(ROOT))  # Streamlit sadece ui/ klasörünü yola ekler; s
 os.chdir(ROOT)                 # .env ve data/ yolları göreli, nereden başlatılırsa başlatılsın çalışsın
 RESULTS = ROOT / "results"
 GOLDEN = ROOT / "eval" / "golden.jsonl"
+REPO_URL = "https://github.com/CemTitor/turkish-legal-rag-eval"
+# Barındırılan demoda Ollama/Qdrant yok; parça dosyaları da yalnızca yerel indekslemeden sonra var
+DEMO = os.environ.get("DEMO_MODE") == "1" or not any((ROOT / "data").glob("chunks*.jsonl"))
 
 
 # ---------- dil ----------
@@ -119,7 +126,10 @@ def load_chunk_texts() -> dict[tuple[str, str], str]:
     """(kaynak, madde) -> madde metni. Parçalar birleştirilir."""
     out: dict[tuple[str, str], list[tuple[int, str]]] = {}
     from app.config import chunks_path_for, settings
-    for c in read_jsonl(ROOT / chunks_path_for(settings.collection)):
+    path = ROOT / chunks_path_for(settings.collection)
+    if not path.exists():  # demo modu: madde metni yok, yalnızca sıralar gösterilir
+        return {}
+    for c in read_jsonl(path):
         out.setdefault((c["source"], c["madde"]), []).append((c.get("part", 0), c["text"]))
     return {k: "\n".join(t for _, t in sorted(v)) for k, v in out.items()}
 
@@ -555,6 +565,8 @@ def tab_results() -> None:
                         with st.popover(t("Beklenen madde: ", "Expected article: ") + short(e["source"], e["madde"])):
                             st.text(body[:3000])
 
+    if DEMO:  # yeni eval Qdrant ve Ollama ister
+        return
     st.divider()
     st.markdown(t("**Yeni eval çalıştır**", "**Run a new eval**"))
     c1, c2, c3 = st.columns([3, 2, 1])
@@ -871,18 +883,40 @@ with st.expander(t("Sekmeler ve RAG aşamaları", "Tabs and RAG stages"), icon="
         "| Eval results | retrieval evaluation | Recall@k / MRR of one run, ranks question by question |\n"
         "| Comparison | evaluation | Compare chunking, embedding and retrieval method one at a time |\n"
         "| Question set | evaluation data | The 100-question golden set and the difficulty of each question |"))
-ta, t0, t1, t2, t3, t4 = st.tabs([f":material/smart_toy: {tab_name('agent')}", f":material/chat: {tab_name('ask')}",
-                                  f":material/search: {tab_name('search')}", f":material/analytics: {tab_name('results')}",
-                                  f":material/compare_arrows: {tab_name('compare')}", f":material/list: {tab_name('golden')}"])
-with ta:
-    tab_agent()
-with t0:
-    tab_ask()
-with t1:
-    tab_search()
-with t2:
-    tab_results()
-with t3:
-    tab_compare()
-with t4:
-    tab_golden()
+def demo_note(tab: str) -> None:
+    """Canlı sekmenin yerine: ne yaptığı, neden burada çalışmadığı, yerelde nasıl açılacağı."""
+    st.subheader(tab_name(tab))
+    _uses(tab)
+    st.info(t("Bu barındırılan demo yalnızca kayıtlı sonuçları gösterir. Bu sekme canlı model ister "
+              "(Ollama ile Qwen 2.5 7B, bge-m3 ve Qdrant); yerelde Docker Compose ile açılır:",
+              "This hosted demo shows saved results only. This tab needs live models "
+              "(Qwen 2.5 7B and bge-m3 on Ollama, plus Qdrant); run it locally with Docker Compose:"),
+            icon=":material/cloud_off:")
+    st.code(f"git clone {REPO_URL}\ncd turkish-legal-rag-eval\nollama pull bge-m3\nollama pull qwen2.5:7b-instruct\n"
+            "docker compose up --build   # UI: localhost:8501", language="bash")
+    setup, res = f"{REPO_URL}#kurulum-setup", f"{REPO_URL}/blob/main/results/README.md"
+    st.markdown(t(f"Agent sekmesi Node da ister: [geliştirme kurulumu]({setup}). "
+                  f"Kayıtlı cevaplar ve hakem etiketleri: [results/README.md]({res})",
+                  f"The Agent tab also needs Node: [development setup]({setup}). "
+                  f"Saved answers and judge labels: [results/README.md]({res})"))
+
+
+TABS = {  # id -> (simge, çizim fonksiyonu, canlı model ister mi)
+    "agent": (":material/smart_toy:", tab_agent, True),
+    "ask": (":material/chat:", tab_ask, True),
+    "search": (":material/search:", tab_search, True),
+    "results": (":material/analytics:", tab_results, False),
+    "compare": (":material/compare_arrows:", tab_compare, False),
+    "golden": (":material/list:", tab_golden, False),
+}
+order = (["compare", "results", "golden", "agent", "ask", "search"] if DEMO else list(TABS))
+if DEMO:
+    st.caption(t(f":material/cloud: Barındırılan demo: kayıtlı sonuçlar. Canlı soru-cevap yerelde: [GitHub]({REPO_URL})",
+                 f":material/cloud: Hosted demo: saved results. Live Q&A runs locally: [GitHub]({REPO_URL})"))
+for tab, box in zip(order, st.tabs([f"{TABS[k][0]} {tab_name(k)}" for k in order])):
+    with box:
+        _, draw, live = TABS[tab]
+        if DEMO and live:
+            demo_note(tab)
+        else:
+            draw()
