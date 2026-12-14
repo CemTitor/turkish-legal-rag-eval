@@ -74,8 +74,25 @@ def short(source: str, madde: str) -> str:
 PARTS = {
     "arama": ("Arama", "blue", ":material/search:"),          # Qdrant/BM25 (app/retrieval.py)
     "llm": ("LLM", "violet", ":material/psychology:"),        # Qwen cevap üretimi (Ollama)
-    "arac": ("Araç çağrısı (MCP)", "orange", ":material/build:"),  # model aracı kendisi seçer (mcp/)
+    "arac": ("Araç çağrısı (MCP, tool calling)", "orange", ":material/build:"),  # model aracı kendisi seçer (mcp/)
     "sql": ("SQL", "green", ":material/database:"),           # SQLite istatistik (app/db.py)
+}
+
+# RAG aşamaları (akış sırası). Parçalama ve madde embedding'i indekslemede (scripts/ingest.py) bir kez yapılır.
+STAGES = {
+    "chunk": "Parçalama (chunking)",
+    "embed": "Embedding",
+    "retrieve": "Arama (retrieval)",
+    "generate": "Üretim (generation)",
+    "eval": "Değerlendirme (evaluation)",
+}
+TAB_STAGES = {
+    "Agent": ("embed", "retrieve", "generate"),
+    "Soru sor": ("embed", "retrieve", "generate"),
+    "Arama": ("embed", "retrieve"),
+    "Eval sonuçları": ("retrieve", "eval"),
+    "Karşılaştırma": ("eval",),
+    "Soru seti": ("eval",),
 }
 TAB_PARTS = {
     "Agent": ("arama", "llm", "arac", "sql"),
@@ -88,10 +105,36 @@ TAB_PARTS = {
 
 
 def _uses(tab: str, note: str = "") -> None:
+    stages = TAB_STAGES[tab]
+    flow = " → ".join(f":green-badge[{label}]" if key in stages else f":gray-badge[{label}]"
+                      for key, label in STAGES.items())
     used = TAB_PARTS[tab]
     badges = [f":{color}-badge[{icon} {label}]" if key in used else f":gray-badge[~~{label}~~]"
               for key, (label, color, icon) in PARTS.items()]
-    st.markdown("Kullanılan: " + " ".join(badges) + (f"  \n:small[{note}]" if note else ""))
+    st.markdown("RAG aşaması: " + flow + "  \nKullanılan: " + " ".join(badges)
+                + (f"  \n:small[{note}]" if note else ""))
+
+
+def _collections() -> list[str]:
+    """Parça dosyası olan koleksiyonlar (indekslenmiş sayılır); varsayılan en başta."""
+    from app.config import COLLECTION_CHUNKING, chunks_path_for, settings
+    found = [c for c in COLLECTION_CHUNKING if (ROOT / chunks_path_for(c)).exists()]
+    return sorted(set(found) | {settings.collection}, key=lambda c: c != settings.collection)
+
+
+def _collection_label(c: str) -> str:
+    from app.config import chunking_for, settings
+    from app.embed import embed_label
+    return f"{chunking_for(c)} · {embed_label(c).split(' (')[0]}" + (" (varsayılan)" if c == settings.collection else "")
+
+
+def _config_line(collection: str, method: str, extra: str = "") -> None:
+    """Cevabın/sonucun hangi ayarla üretildiği: parçalama, embedding, vektör DB, arama yöntemi."""
+    from app.config import chunking_for
+    from app.embed import embed_label
+    emb = "kullanılmadı (BM25)" if method == "bm25" else embed_label(collection)
+    st.caption(f"Parçalama (chunking): **{chunking_for(collection)}** · Embedding: **{emb}** · "
+               f"Vektör DB: **Qdrant**, koleksiyon `{collection}` · Arama (retrieval): **{method}**" + extra)
 
 
 # ---------- soru seti yardımcıları (Soru sor + Arama) ----------
@@ -123,7 +166,7 @@ def _expected(question: str) -> tuple[dict | None, set[tuple[str, str]]]:
 COMPARE = ("dense", "hybrid")  # karşılaştırma modunda yan yana çalışan iki yöntem
 
 
-def _show_answer(r, exp_keys: set[tuple[str, str]]) -> None:
+def _show_answer(r, exp_keys: set[tuple[str, str]], collection: str) -> None:
     (st.warning if r.refused else st.success)("Model cevap vermeyi reddetti." if r.refused else "Cevap")
     st.markdown(r.answer)
     issues = r.issues()
@@ -131,7 +174,8 @@ def _show_answer(r, exp_keys: set[tuple[str, str]]) -> None:
         (st.error if level == "hata" else st.warning)(f"{level.capitalize()}: {msg}")
     if not issues:
         st.caption("Doğrulama: temiz (`app/citations.py`)")
-    st.caption(f"`{r.retriever}` · prompt `{r.prompt_version}` · `{r.model}` · "
+    _config_line(collection, r.retriever)
+    st.caption(f"LLM: **{r.model}** · prompt `{r.prompt_version}` · "
                f"arama {r.seconds['retrieve']} sn · üretim {r.seconds['generate']} sn")
     if exp_keys:
         found = sum((s.source, s.madde) in exp_keys for s in r.sources)
@@ -153,12 +197,14 @@ def tab_ask() -> None:
     with st.form("ask"):
         q = st.text_area("Soru", value=default, height=80,
                          placeholder="Memurun yıllık izni kaç gündür?")
-        c1, c2 = st.columns(2)
+        c1, c2, c0 = st.columns(3)
         method = c1.selectbox("Arama yöntemi", _retrievers(), disabled=compare,
                               help="Karşılaştırma açıkken: " + " ve ".join(COMPARE))
+        collection = c0.selectbox("Parçalama · embedding", _collections(), format_func=_collection_label,
+                                  help="Qdrant koleksiyonu. Bilge için torch ve Hugging Face girişi gerekir.")
         prompts = sorted(p.stem for p in (ROOT / "prompts" / "answer").glob("*.yaml"))
         from app.config import settings
-        version = c2.selectbox("Prompt", prompts, index=prompts.index(settings.prompt_version)
+        version = c2.selectbox("Prompt (cevap talimatı)", prompts, index=prompts.index(settings.prompt_version)
                                if settings.prompt_version in prompts else 0)
         go = st.form_submit_button("Sor", type="primary")
     if go and q.strip():
@@ -166,7 +212,8 @@ def tab_ask() -> None:
             from app.answer import ask
             methods = COMPARE if compare else (method,)
             with st.spinner("Aranıyor ve cevap üretiliyor..."):
-                st.session_state["last_answers"] = [ask(q.strip(), m, version) for m in methods]
+                st.session_state["last_answers"] = [ask(q.strip(), m, version, collection) for m in methods]
+                st.session_state["last_collection"] = collection
         except Exception as e:
             st.error(f"Cevap üretilemedi: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`, `ollama serve`)")
             return
@@ -175,13 +222,15 @@ def tab_ask() -> None:
         return
 
     _, exp_keys = _expected(answers[0].question)
+    from app.config import settings
+    coll = st.session_state.get("last_collection", settings.collection)
     if len(answers) == 1:
-        _show_answer(answers[0], exp_keys)
+        _show_answer(answers[0], exp_keys, coll)
         return
     for col, r in zip(st.columns(len(answers)), answers):
         with col:
             st.markdown(f"#### `{r.retriever}`")
-            _show_answer(r, exp_keys)
+            _show_answer(r, exp_keys, coll)
 
 
 # ---------- sekme: agent (MCP + araç kullanımı) ----------
@@ -282,24 +331,25 @@ def tab_search() -> None:
     st.subheader("Arama")
     _uses("Arama", "LLM yok: yalnızca bulunan maddeler.")
     default = _pick_question("search_pick")
-    c1, c2, c3 = st.columns([5, 2, 1])
-    q = c1.text_input("Soru", value=default, placeholder="İhalelerde geçici teminat en az hangi oranda alınır?")
+    c1, c2, c4, c3 = st.columns([5, 2, 2, 1])
+    q = c1.text_input("Soru", value=default, placeholder="Memur greve katılabilir mi?")
+    collection = c4.selectbox("Parçalama · embedding", _collections(), format_func=_collection_label,
+                              key="search_collection")
     method = c2.selectbox("Yöntem", _retrievers(), help="dense: varsayılan · *_rerank: torch gerekir, "
                           "ilk açılışta model yüklenir (~10 sn), sonra soru başına ~2 sn")
     k = c3.number_input("k", 1, 20, 5)
     if not q:
         return
     try:
-        from app.config import settings
         from app.retrieval import RETRIEVERS
         t0 = time.time()
         with st.spinner("Aranıyor..."):
             if method == "dense":  # dense'te benzerlik skorunu da göster
                 from scripts.search import dense_search
-                hits = [(h.payload, h.score) for h in dense_search(q, int(k))]
+                hits = [(h.payload, h.score) for h in dense_search(q, int(k), collection)]
             else:
-                hits = [(p, None) for p in RETRIEVERS[method](q, int(k))]
-        st.caption(f"`{method}` · koleksiyon `{settings.collection}` · {time.time() - t0:.1f} sn")
+                hits = [(p, None) for p in RETRIEVERS[method](q, int(k), collection)]
+        _config_line(collection, method, f" · {time.time() - t0:.1f} sn")
     except Exception as e:  # Qdrant/Ollama kapalıysa veya torch yoksa arayüz çökmesin
         st.error(f"Arama başarısız: {e}\n\nQdrant ve Ollama çalışıyor mu? (`docker compose up -d`) "
                  "Reranker için arayüzü `--group rerank` ile başlat.")
@@ -331,8 +381,10 @@ def tab_results() -> None:
         name = st.selectbox("Çalıştırma", runs, index=len(runs) - 1)
         metrics, rows = load_run(name, run_mtime(name))
         meta, summary = metrics["meta"], metrics["summary"]
-        st.caption(f"{meta['date']} · retriever `{meta['retriever']}` · "
-                   f"koleksiyon `{meta.get('collection', 'mevzuat')}` · {meta['n_questions']} soru · "
+        ax = _axes(meta)
+        st.caption(f"{meta['date']} · parçalama **{ax['Parçalama']}** · embedding **{ax['Embedding']}** · "
+                   f"arama `{meta['retriever']}` · koleksiyon `{meta.get('collection', 'mevzuat')}` · "
+                   f"{meta['n_questions']} soru · "
                    f"hash `{meta['golden_hash']}` · {meta['seconds']} s")
 
         t = summary["TOPLAM"]
@@ -414,32 +466,98 @@ def _question_sets() -> dict[str, str]:
     return {hashlib.sha256(p.read_bytes()).hexdigest()[:10]: p.name for p in sorted((ROOT / "eval").glob("*.jsonl"))}
 
 
+METRICS = {"R@1": "recall@1", "R@5": "recall@5", "R@10": "recall@10", "MRR": "mrr"}
+METHOD_ORDER = ["dense", "bm25", "hybrid", "dense_rerank", "hybrid_rerank"]
+DEFAULT_CHUNKING, DEFAULT_EMBED = "madde", "bge-m3"
+
+
+def _axes(meta: dict) -> dict:
+    """Bir çalıştırmanın üç ekseni: parçalama, embedding, arama yöntemi (meta'daki koleksiyon ve retriever'dan)."""
+    from app.config import chunking_for
+    from app.embed import embed_label
+    coll, method = meta.get("collection", "mevzuat"), meta["retriever"]
+    emb = "–" if method == "bm25" else embed_label(coll).split(" (")[0]
+    return {"Parçalama": chunking_for(coll), "Embedding": emb, "Yöntem": method}
+
+
+def _runs_frame(names: list[str], data: dict[str, dict]) -> pd.DataFrame:
+    rows = []
+    for n in names:
+        t = data[n]["summary"]["TOPLAM"]
+        rows.append({"Çalıştırma": n, **_axes(data[n]["meta"]), "Soru": data[n]["meta"]["n_questions"],
+                     **{label: t[key] for label, key in METRICS.items()}})
+    return pd.DataFrame(rows)
+
+
+def _method_sort(index) -> list:
+    return sorted(index, key=lambda m: METHOD_ORDER.index(m) if m in METHOD_ORDER else 99)
+
+
+def _show_styled(df: pd.DataFrame, per_column: bool) -> None:
+    """per_column: her sütun kendi içinde renklenir; değilse bütün tablo tek ölçekte (en iyi hücre ★)."""
+    if per_column:
+        styler = df.style.apply(_shade).format({c: _star_best(df[c].max()) for c in df.columns}, na_rep="–")
+    else:
+        lo, best = df.min().min(), df.max().max()
+        styler = df.style.apply(lambda col: _shade(col, lo, best)).format(_star_best(best), na_rep="–")
+    st.dataframe(styler, width="stretch")
+
+
 def _compare_table(names: list[str], data: dict[str, dict]) -> None:
+    """Tüm çalıştırmalar: eksenler + metrikler + kategori bazlı R@5."""
     cats = []  # sütun sırası: setteki kategoriler ilk görüldüğü sırayla, cevapsız hariç (recall yok)
     for n in names:
         cats += [c for c in data[n]["summary"] if c not in ("TOPLAM", "cevapsiz", *cats)]
-    rows = []
-    for n in names:
-        d = data[n]
-        t = d["summary"]["TOPLAM"]
-        row = {"Çalıştırma": n, "Retriever": d["meta"]["retriever"], "Soru": d["meta"]["n_questions"],
-               "R@1": t["recall@1"], "R@5": t["recall@5"], "MRR": t["mrr"]}
-        if len(cats) > 1:
-            for c in cats:
-                row[f"{c} R@5"] = d["summary"].get(c, {}).get("recall@5")
-        rows.append(row)
-    df = pd.DataFrame(rows).set_index("Çalıştırma")
-    metric_cols = [c for c in df.columns if c not in ("Retriever", "Soru")]
+    df = _runs_frame(names, data).set_index("Çalıştırma").drop(columns="R@10")
+    if len(cats) > 1:
+        for c in cats:
+            df[f"{c} R@5"] = [data[n]["summary"].get(c, {}).get("recall@5") for n in df.index]
+    metric_cols = [c for c in df.columns if c not in ("Parçalama", "Embedding", "Yöntem", "Soru")]
     st.dataframe(df.style.apply(_shade, subset=metric_cols)
                  .format({c: _star_best(df[c].max()) for c in metric_cols}, na_rep="–"),
                  width="stretch")
+
+
+def _compare_views(names: list[str], data: dict[str, dict], key: str) -> None:
+    """Tek değişkenli görünümler: diğer eksenler varsayılanda sabit, yalnızca biri değişir."""
+    df = _runs_frame([n for n in names if not n.startswith("ci_")], data)  # ci_*: CI kopyası, madde_dense ile aynı
+    view = st.segmented_control("Neye göre karşılaştır?", ["Arama yöntemi", "Parçalama", "Embedding modeli",
+                                                           "Tüm çalıştırmalar"], default="Arama yöntemi",
+                                key=f"cmp_view_{key}")
+    if view in (None, "Tüm çalıştırmalar"):
+        _compare_table(names, data)
+        return
+    if view == "Arama yöntemi":
+        sub = df[(df["Parçalama"] == DEFAULT_CHUNKING) & df["Embedding"].isin([DEFAULT_EMBED, "–"])]
+        st.caption(f"Sabit: **{DEFAULT_CHUNKING}** parçalama, **{DEFAULT_EMBED}** embedding. Değişen: arama yöntemi "
+                   "(dense = anlamsal, bm25 = kelime, hybrid = ikisi RRF ile, *_rerank = cross-encoder ile "
+                   "yeniden sıralama).")
+        t = sub.set_index("Yöntem")[list(METRICS)]
+        _show_styled(t.loc[_method_sort(t.index)], per_column=True)
+        return
+    metric = st.segmented_control("Metrik", list(METRICS), default="R@5", key=f"cmp_metric_{key}") or "R@5"
+    if view == "Parçalama":
+        sub = df[df["Embedding"].isin([DEFAULT_EMBED, "–"])]
+        st.caption(f"Sabit: **{DEFAULT_EMBED}** embedding. Satır: parçalama stratejisi, sütun: arama yöntemi, "
+                   f"hücre: {metric}. Sabit = 800 karakterlik parçalar. Not: sabit ve anlamsal parçalar birden çok maddeyi kapsayabildiği için "
+                   "recall'ları biraz şişkin (README, bölüm 1).")
+        t = sub.pivot_table(index="Parçalama", columns="Yöntem", values=metric)
+        t = t.loc[sorted(t.index, key=lambda c: (c != DEFAULT_CHUNKING, c)), _method_sort(t.columns)]
+    else:
+        sub = df[(df["Parçalama"] == DEFAULT_CHUNKING) & (df["Yöntem"] != "bm25")]
+        st.caption(f"Sabit: **{DEFAULT_CHUNKING}** parçalama (aynı 643 parça). Satır: arama yöntemi, "
+                   f"sütun: embedding modeli, hücre: {metric}. BM25 embedding kullanmadığı için yok.")
+        t = sub.pivot_table(index="Yöntem", columns="Embedding", values=metric)
+        t = t.loc[_method_sort(t.index), sorted(t.columns, key=lambda e: (e != DEFAULT_EMBED, e))]
+    _show_styled(t, per_column=False)
 
 
 def tab_compare() -> None:
     st.subheader("Karşılaştırma")
     _uses("Karşılaştırma", "Model çalışmaz: kayıtlı sonuçlar (results/).")
     runs = list_runs()
-    chosen = st.multiselect("Çalıştırmalar", runs, default=runs)
+    with st.expander(f"Çalıştırmalar ({len(runs)})"):
+        chosen = st.multiselect("Çalıştırmalar", runs, default=runs, label_visibility="collapsed")
     if not chosen:
         return
     data = {n: load_run(n, run_mtime(n))[0] for n in chosen}
@@ -448,13 +566,12 @@ def tab_compare() -> None:
     for n in chosen:
         groups.setdefault(data[n]["meta"]["golden_hash"], []).append(n)
 
-    st.caption("Her soru seti ayrı tablo: farklı setlerin skorları birbiriyle karşılaştırılmaz. "
-               "Renk her sütunda ayrı: ★ ve parlak yeşil o sütunun en iyisi (eşitse hepsi), "
-               "diğerleri değere göre soluklaşır.")
+    st.caption("★ ve parlak yeşil: en iyi değer (eşitse hepsi); diğerleri değere göre soluklaşır. "
+               "Farklı soru setlerinin skorları birbiriyle karşılaştırılmaz: her set ayrı.")
     for h, names in groups.items():
         fname = sets.get(h, "bilinmeyen set (dosya değişmiş)")
         st.markdown(f"**{fname}** · {data[names[0]]['meta']['n_questions']} soru · hash `{h}`")
-        _compare_table(names, data)
+        _compare_views(names, data, h)
 
     st.markdown("**İki çalıştırma arasında farklı sonuç veren sorular**")
     a, b = st.columns(2)
@@ -479,9 +596,11 @@ def tab_compare() -> None:
         st.success("Sıralamalar aynı.")
 
 
-def _shade(col: pd.Series) -> list[str]:
-    """Sütun içinde göreli renk: en yüksek en koyu yeşil, aşama aşama açılır (matplotlib gerekmez)."""
-    lo, hi = col.min(), col.max()
+def _shade(col: pd.Series, lo: float | None = None, hi: float | None = None) -> list[str]:
+    """Göreli renk: en yüksek parlak yeşil, aşama aşama açılır (matplotlib gerekmez).
+    lo/hi verilmezse sütunun kendi aralığı; verilirse bütün tablo tek ölçekte."""
+    lo = col.min() if lo is None else lo
+    hi = col.max() if hi is None else hi
     out = []
     for v in col:
         if pd.isna(v):
@@ -497,7 +616,7 @@ def _shade(col: pd.Series) -> list[str]:
 
 def _star_best(best: float):
     """Sütunun en iyi değerinin başına ★ koyar (renk görmeyen için de okunur)."""
-    return lambda v: f"★ {v:.2f}" if v == best else f"{v:.2f}"
+    return lambda v: f"★ {v:.3f}" if v == best else f"{v:.3f}"  # README ile aynı hane
 
 
 # ---------- sekme 4: soru seti ----------
@@ -577,6 +696,20 @@ def tab_golden() -> None:
 
 
 st.title("⚖️ Mevzuat Asistanı")
+st.caption("Türk mevzuatı (657 Devlet Memurları, 6698 KVKK) üzerinde kaynak gösteren RAG ve onu ölçen eval.")
+with st.expander("Sekmeler ve RAG aşamaları", icon=":material/account_tree:"):
+    st.markdown(
+        "Akış: **Parçalama (chunking)** → **Embedding** → **Arama (retrieval)** → **Üretim (generation)** → "
+        "**Değerlendirme (evaluation)**. Parçalama ve maddelerin embedding'i indekslemede bir kez yapılır "
+        "(`scripts/ingest.py`); sekmeler sonraki aşamaları gösterir.\n\n"
+        "| Sekme | RAG aşaması | Ne yapar |\n|---|---|---|\n"
+        "| Agent | arama + üretim, araç seçimi (tool calling) | Model MCP araçlarından (arama, madde, SQL) hangisini "
+        "çağıracağına kendisi karar verir |\n"
+        "| Soru sor | arama → üretim | Sabit RAG akışı: ilk 5 madde → LLM → `[n]` kaynaklı cevap, kodla doğrulama |\n"
+        "| Arama | arama | Yalnızca bulunan maddeler, LLM yok; yöntem ve koleksiyon seçilebilir |\n"
+        "| Eval sonuçları | arama değerlendirmesi | Bir çalıştırmanın Recall@k / MRR'ı, soru soru sıralar |\n"
+        "| Karşılaştırma | değerlendirme | Parçalama, embedding ve arama yöntemini tek tek değiştirerek karşılaştırma |\n"
+        "| Soru seti | değerlendirme verisi | 100 soruluk golden set ve her sorunun zorluğu |")
 ta, t0, t1, t2, t3, t4 = st.tabs([":material/smart_toy: Agent", ":material/chat: Soru sor", ":material/search: Arama",
                                   ":material/analytics: Eval sonuçları", ":material/compare_arrows: Karşılaştırma",
                                   ":material/list: Soru seti"])

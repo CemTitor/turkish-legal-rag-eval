@@ -27,6 +27,14 @@ def model_for(collection: str | None) -> str:
     return EMBED_MODELS.get(collection or settings.collection, settings.embed_model)
 
 
+def embed_label(collection: str | None) -> str:
+    """Arayüz için kısa ad: 'bge-m3 (Ollama)' ya da 'Bilge-embedding-1B (Hugging Face)'."""
+    model = model_for(collection)
+    if model.startswith("hf:"):
+        return f"{model.rsplit('/', 1)[-1]} (Hugging Face)"
+    return f"{model} (Ollama)"
+
+
 def embed(texts: list[str], collection: str | None = None, kind: Kind = "document",
           batch_size: int = 16) -> list[list[float]]:
     model = model_for(collection)

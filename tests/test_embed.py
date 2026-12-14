@@ -16,3 +16,11 @@ def test_routing_and_query_prompt(monkeypatch):
     assert calls[0][0] == "ollama" and calls[0][2] == ["soru"]   # bge-m3: talimat yok
     assert calls[1] == ("hf", "BILGEM-AI/Bilge-embedding-1B", "query")
     assert E.BILGE_QUERY.startswith("Yönerge:") and E.BILGE_QUERY.endswith("Sorgu: ")
+
+
+def test_labels_for_ui():
+    from app.config import chunking_for
+    assert E.embed_label("mevzuat_bilge") == "Bilge-embedding-1B (Hugging Face)"
+    assert E.embed_label("mevzuat_clean") == f"{E.settings.embed_model} (Ollama)"
+    assert chunking_for("mevzuat_bilge") == chunking_for("mevzuat_clean") == "madde"
+    assert chunking_for("mevzuat_fixed").startswith("sabit")
