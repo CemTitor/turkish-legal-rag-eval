@@ -21,7 +21,7 @@ Amaç sadece çalışan bir demo değil: her tekniğin (parçalama, hibrit arama
 | Arama, doğru madde ilk 5'te (Recall@5) | dense 0.925 → reranker ile **0.985** |
 | Türkçe embedding: Bilge-embedding-1B (TÜBİTAK BİLGEM) / bge-m3, aynı parçalarla | Bilge reranker'sız R@5 **0.980** (bge-m3 0.925; KVKK sorularında 0.90 → 0.98); R@1'de dört arama yönteminin dördünde de önde (dense 0.78 → **0.82**); reranker eklenince fark kapanıyor |
 | Hibrit arama (BM25 + dense) | dense'i **geçmedi** (0.915) |
-| Cevap doğruluğu / answer correctness (LLM hakem / ikinci hakem) | **0.61 / 0.69**; cevap verilen sorularda 0.66 / 0.74 |
+| Cevap doğruluğu / answer correctness (LLM hakem / [ikinci hakem](results/README.md#3-cevap-doğruluğu-llm-hakem)) | **0.61 / 0.69**; cevap verilen sorularda 0.66 / 0.74 |
 | Faithfulness / citation precision (LLM hakem) | **0.93 / 0.83**: iddiaların %93'ü bağlamda var, atıfların %83'ü gösterdiği maddece destekleniyor |
 | Hata nerede: arama mı, üretim mi (retrieval vs generation failure) | Doğru olmayan cevapların **%88'inde doğru madde bağlamdaydı**: darboğaz arama değil, 7B model |
 | Kod kontrolünün (rule-based check) kaçırdığı yanlış | 15 yanlış cevabın 9'u kod kontrolünden temiz geçiyor; hakem yakalıyor |
@@ -93,6 +93,8 @@ Hakem `qwen2.5:14b-instruct` (prompt `judge/v2`), cevaplar madde + dense ile.
 | Hakem (Qwen 14B), prompt v2 cevapları | 0.56 | 0.64 | 0.97 | 0.93 | 0.86 |
 | Hakem (Qwen 14B), prompt v1 cevapları | 0.61 | 0.66 | 0.96 | 0.93 | 0.83 |
 
+Hakem ikinci bir hakemle (Claude Opus 5.5, aynı tanımlar) denetlendi: iki hakem 66/87 kararda aynı, yanlışı yakalamada tutarlı ([ayrıntı](results/README.md#3-cevap-doğruluğu-llm-hakem)).
+
 Prompt v2 ile 100 sorunun 40'ı correct, 32'si partial, 15'i incorrect, 13'ü ret; v1 ile 43 / 35 / 14 / 7. Aşağıdaki notlar v2 cevapları üzerine.
 
 - **Kod kontrolünün (rule-based check) kaçırdığını hakem yakalıyor:** 15 incorrect cevabın 9'u kod kontrolünden hiçbir hata, uyarı ya da çelişki işareti almadan geçiyor: atıf geçerli, içerik yanlış. Örnek: "Memur tüketim kooperatifinin yönetim kurulunda görev alabilir mi?" sorusuna cevap "alamaz" diyor, doğrusu "alabilir" (yasağın istisnası).
@@ -109,7 +111,7 @@ Doğru olmayan her cevapta beklenen madde, modelin gördüğü ilk 5 parçada va
 | **Toplam** | 7 | **49 (%88)** |
 
 - **Darboğaz model:** arama iyileştirmesi (reranker R@5 0.925 → 0.985) en fazla 7 cevabı düzeltebilir; kalan 49'u model doğru maddeyi görüp yanlış ya da eksik cevapladı. Bir sonraki adım arama değil, daha güçlü bir cevap modeli.
-- **İkinci hakemle de aynı sonuç** (%82), prompt v2 ile de (%88). Ayrıntı ve v2 tablosu: [results/README.md](results/README.md#3-cevap-doğruluğu-llm-hakem).
+- **İkinci hakemle (Claude Opus 5.5) de aynı sonuç** (%82), prompt v2 ile de (%88). Ayrıntı ve v2 tablosu: [results/README.md](results/README.md#3-cevap-doğruluğu-llm-hakem).
 
 ### 4. Agent (MCP üzerinden araç seçimi / tool calling)
 
@@ -141,7 +143,7 @@ LLM karşılaştırması (Qwen / Llama), nDCG, güven puanı (abstention), parç
 
 - **Arama çözülmüş durumda, darboğaz üretim:** reranker ile Recall@5 0.985: beklenen maddeler neredeyse her soruda modelin gördüğü ilk 5 parçada. Doğru olmayan cevapların %88'inde model doğru maddeyi gördü ve yine de yanlış ya da eksik cevapladı. Arama tarafında kazanılacak en fazla 7 cevap var.
 - **Tekniklerin değeri veriye bağlı:** hibrit arama genel bir iyileştirme değil; günlük dille sorulan, resmi dille yazılmış metinde dense'in gerisinde kaldı. Türkçe embedding modeli (Bilge) R@1'i yükseltti, ama reranker eklenince fark kapandı.
-- **Kod kontrolü yetmez, hakem de denetlenmeli:** atıf biçimi doğru, içeriği yanlış cevapları yalnızca LLM hakem yakaladı; hakemin kendisi ikinci bir hakemle karşılaştırıldı (66/87 aynı karar, yanlışı yakalamada tutarlı).
+- **Kod kontrolü yetmez, hakem de denetlenmeli:** atıf biçimi doğru, içeriği yanlış cevapları yalnızca LLM hakem yakaladı; hakemin kendisi ikinci bir hakemle karşılaştırıldı (66/87 aynı karar, yanlışı yakalamada tutarlı; [ayrıntı](results/README.md#3-cevap-doğruluğu-llm-hakem)).
 - **7B modelde prompt mühendisliği sınırlı:** her yeni kural (v2, v3) bir hatayı azaltıp başka bir hatayı artırdı; en sade prompt (v1) iki hakemde de önde.
 - **Sıradaki adım:** daha güçlü bir cevap modeli (14B+ ya da API modeli) aynı eval setiyle ölçülmeli; arama, değerlendirme ve CI kapısı bunun için hazır.
 
