@@ -47,7 +47,7 @@ Recall@5 / MRR. LLM bağlamda (context) ilk 5 parçayı gördüğü için en ön
 | Anlamsal / semantic (535) | 0.945 / 0.850 | 0.825 / 0.697 | 0.915 / 0.816 | 0.970 / 0.913 | 0.965 / 0.919 |
 
 - **Reranker (yeniden sıralama) en büyük kazanç:** üç stratejide de R@5 0.97-0.985'e, R@1 0.78'den 0.83-0.88'e çıkıyor.
-- **Hibrit dense'i geçmedi:** üç stratejide de BM25 eklemek dense'ten kötü. Sorular günlük dilde, kanun resmi dilde: "Kamu kurumları KVKK'yı ihlal ederse ne olur?" sorusunun cevabı 18. maddede "eylemlerin kamu kurum ve kuruluşları ... bünyesinde işlenmesi hâlinde ... disiplin hükümlerine göre işlem yapılır" diye geçiyor. Dense bu maddeyi 1. sırada buluyor, BM25 ilk 10'da bulamıyor, hibrit 3. sıraya düşürüyor. BM25 tek başına R@5 0.795'te kaldığı için RRF iyi sıralamayı zayıf listeyle eşit ağırlıkta karıştırıp bozuyor. Hibrit, ürün kodu, hata kodu gibi birebir terimlerin belirleyici olduğu teknik belgelerde kazanır; bu veride sorudaki kelime çoğu zaman metinde yok.
+- **Hibrit dense'i geçmedi:** üç stratejide de BM25 eklemek dense'ten kötü. Sorular günlük dilde, kanun resmi dilde: "Kamu kurumları KVKK'yı ihlal ederse ne olur?" sorusunun cevabı 18. maddede "eylemlerin kamu kurum ve kuruluşları ... bünyesinde işlenmesi hâlinde ... disiplin hükümlerine göre işlem yapılır" diye geçiyor. Dense bu maddeyi 1. sırada buluyor, BM25 ilk 10'da bulamıyor, hibrit 3. sıraya düşürüyor. BM25 tek başına R@5 0.795'te kaldığı için (tokenizer'da Türkçe kök bulma yok: "izni" ile "izin" eşleşmiyor) RRF iyi sıralamayı zayıf listeyle eşit ağırlıkta karıştırıp bozuyor. Hibrit, ürün kodu, hata kodu gibi birebir terimlerin belirleyici olduğu teknik belgelerde kazanır; bu veride sorudaki kelime çoğu zaman metinde yok.
 - **Sabit boyut biraz önde, ama kural yüzünden:** bir sabit parça birden çok maddeyi kapsayabiliyor ve kapsadığı her madde isabet sayılıyor. İlk 5 sırada sabit parça 6.0, anlamsal 7.0, madde 4.3 madde kapsıyor. Yalnızca parçanın ilk maddesi sayılırsa dense R@5: madde 0.925, sabit 0.755, anlamsal 0.765. **Karar:** varsayılan madde + dense (kesin "MADDE X" atıfı yalnızca onunla mümkün); reranker seçenek olarak açık.
 
 ![Comparison sekmesi, Chunking görünümü: parçalama × arama yöntemi, Recall@5; en iyi hücre ★](docs/compare_chunking_r5.png)
@@ -82,10 +82,7 @@ Aynı arama (madde + dense), aynı model (`qwen2.5:7b-instruct`); yalnızca sist
 | v2: günlük dili kanun diline eşle, benzer kelime yetmez | 87 | 9 | 4 | **4** | 7 | 70 / 87 |
 | v3: v2 + atıf biçimi ve ret kuralları ayrıntılı | 90 | 7 | 3 | 7 | 7 | 71 / 90 |
 
-- **v2'nin katı ret kuralı bu sette pahalı:** "benzer kelime geçmesi yetmez, reddet" kuralı, v1'in cevapladığı 7 soruyu reddetti, 6'sında doğru madde bağlamdaydı (ör. "Memurlar ticaret yapabilir mi?", "Kullanılmayan yıllık izin devreder mi?").
-- **v3 bir şeyi düzeltmeden yenisini bozdu:** v2'den az ret, ama en çok çelişkili cevap. 7B modelde her yeni kural başka bir yerde hata doğuruyor.
-- **Hakem v1'i öne koyuyor:** answer correctness v1 0.61, v2 0.56; cevaplananda neredeyse eşit (0.66 / 0.64). Fark retten geliyor: v2'nin fazladan reddettiği 7 soruya v1 cevap verdi, bunların 2'si correct, 3'ü partial, 2'si incorrect. Yani katı kural 2 yanlış cevabı engelliyor, 5 doğru ya da yarı doğru cevabı da engelliyor. Bedeli citation precision'da küçük bir düşüş (0.86 → 0.83).
-- **İkinci hakem de aynı yönde:** v1 0.69, v2 0.64; cevaplananda eşit (0.74 / 0.74). İki hakem de v1'i önde bulduğu için **varsayılan prompt v1**. v1'in bilinen zaafı: 2 soruda cevap yalnızca `[1]`, 2 soruda yer yer Çince; kod kontrolü bunları yakalamıyor (atıf geçerli görünüyor).
+- **Genel çıkarım:** 7B modelde prompt'a eklenen her yeni kural (v2'de katı ret, v3'te ayrıntılı kurallar) bir hatayı azaltırken başka bir hatayı artırdı. En sade prompt v1 en çok soruya cevap verdi ve LLM hakemde de önde (answer correctness 0.61, v2 0.56); bu yüzden **varsayılan prompt v1**.
 
 ### 3. Cevap doğruluğu: LLM hakem (LLM-as-a-judge)
 
@@ -95,13 +92,10 @@ Hakem `qwen2.5:14b-instruct` (prompt `judge/v2`), cevaplar madde + dense ile.
 |---|---|---|---|---|---|
 | Hakem (Qwen 14B), prompt v2 cevapları | 0.56 | 0.64 | 0.97 | 0.93 | 0.86 |
 | Hakem (Qwen 14B), prompt v1 cevapları | 0.61 | 0.66 | 0.96 | 0.93 | 0.83 |
-| İkinci hakem (Claude Opus 5.5), prompt v2 cevapları | 0.64 | 0.74 | – | – | – |
-| İkinci hakem (Claude Opus 5.5), prompt v1 cevapları | 0.69 | 0.74 | – | – | – |
 
 Prompt v2 ile 100 sorunun 40'ı correct, 32'si partial, 15'i incorrect, 13'ü ret; v1 ile 43 / 35 / 14 / 7. Aşağıdaki notlar v2 cevapları üzerine.
 
 - **Kod kontrolünün (rule-based check) kaçırdığını hakem yakalıyor:** 15 incorrect cevabın 9'u kod kontrolünden hiçbir hata, uyarı ya da çelişki işareti almadan geçiyor: atıf geçerli, içerik yanlış. Örnek: "Memur tüketim kooperatifinin yönetim kurulunda görev alabilir mi?" sorusuna cevap "alamaz" diyor, doğrusu "alabilir" (yasağın istisnası).
-- **Hakemi denetlemek (judge validation):** 87 cevabın hepsi ikinci bir hakemle yeniden etiketlendi. İki hakem 66/87 kararda aynı. Hakemin incorrect dediği 15 cevabın 12'sinde ikinci hakem de incorrect diyor. Ayrışma partial'da toplanıyor: hakemin partial dediği 32 cevabın 15'ini ikinci hakem correct buluyor (sorulmayan ikincil bir ayrıntı eksik diye partial). Hakem skoru biraz katı; yanlış cevabı yakalamada güvenilir.
 
 ### 3b. Hata nerede: arama mı, üretim mi? (retrieval vs generation failure)
 

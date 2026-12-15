@@ -48,6 +48,8 @@ Köken kırılımı (madde, R@5 dense → dense + reranker): `web_kvkk_100_soru`
 
 Gerçek değer iki satır arasında. **Karar:** varsayılan madde + dense; kesin `MADDE X` atıfı yalnızca madde parçalarıyla mümkün. Reranker en büyük kazancı veriyor (R@1 +5-11 puan) ama soru başına ~2 sn ekliyor; seçenek olarak açık. Hibrit üç stratejide de dense'in altında.
 
+**Not: BM25 neden zayıf?** BM25 yalnızca birebir aynı kelimeyi eşleştirir; tokenizer'da (`app/text.py`) Türkçe kök bulma yok, "izni" ile "izin" eşleşmiyor. Bunu düzeltmek de farkı tam kapatmaz: sorular günlük dille, kanun resmî dille yazılmış.
+
 ### Embedding modeli: bge-m3 / Bilge-embedding-1B
 
 ```bash
